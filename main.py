@@ -2,6 +2,7 @@ import sqlite3
 import json
 import random
 from contextlib import asynccontextmanager
+import os
 from pathlib import Path
 from datetime import datetime
 
@@ -21,7 +22,7 @@ async def lifespan(app: FastAPI):
     yield
 
 app = FastAPI(lifespan=lifespan)
-app.add_middleware(SessionMiddleware, secret_key="dmscreen-secret-change-in-production")
+app.add_middleware(SessionMiddleware, secret_key=os.getenv("DMSECRET_KEY", "dmscreen-secret-change-in-production"))
 app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
 templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
 
@@ -41,6 +42,11 @@ def from_json(value):
 
 
 templates.env.filters["from_json"] = from_json
+
+
+def flash(request: Request, message: str, type: str = "success"):
+    flashes = request.session.setdefault("_flashes", [])
+    flashes.append({"message": message, "type": type})
 
 
 def get_db():
@@ -226,6 +232,7 @@ def campaigns_create(
     )
     conn.commit()
     conn.close()
+    flash(request, f'Campaign "{name}" created')
     return RedirectResponse(url="/campaigns", status_code=303)
 
 
@@ -247,6 +254,7 @@ def campaigns_update(
     )
     conn.commit()
     conn.close()
+    flash(request, f'Campaign "{name}" updated')
     return RedirectResponse(url="/campaigns", status_code=303)
 
 
@@ -264,6 +272,7 @@ def campaigns_clone(request: Request, campaign_id: int):
     )
     conn.commit()
     conn.close()
+    flash(request, f'Campaign "{c["name"]}" cloned')
     return RedirectResponse(url="/campaigns", status_code=303)
 
 
@@ -274,6 +283,7 @@ def campaigns_delete(request: Request, campaign_id: int):
     conn.execute("DELETE FROM campaigns WHERE id=? AND user_id=?", (campaign_id, user_id))
     conn.commit()
     conn.close()
+    flash(request, "Campaign deleted")
     return RedirectResponse(url="/campaigns", status_code=303)
 
 
@@ -326,6 +336,7 @@ def npcs_create(
     )
     conn.commit()
     conn.close()
+    flash(request, f'NPC "{name}" created')
     return RedirectResponse(url="/npcs", status_code=303)
 
 
@@ -360,6 +371,7 @@ def npcs_update(
     )
     conn.commit()
     conn.close()
+    flash(request, f'NPC "{name}" updated')
     return RedirectResponse(url="/npcs", status_code=303)
 
 
@@ -370,6 +382,7 @@ def npcs_delete(request: Request, npc_id: int):
     conn.execute("DELETE FROM npcs WHERE id=? AND user_id=?", (npc_id, user_id))
     conn.commit()
     conn.close()
+    flash(request, "NPC deleted")
     return RedirectResponse(url="/npcs", status_code=303)
 
 
@@ -464,6 +477,7 @@ def sessions_create(
                  (campaign_id, title, date, notes))
     conn.commit()
     conn.close()
+    flash(request, f'Session "{title}" created')
     return RedirectResponse(url="/sessions", status_code=303)
 
 
@@ -488,6 +502,7 @@ def sessions_update(
     )
     conn.commit()
     conn.close()
+    flash(request, f'Session "{title}" updated')
     return RedirectResponse(url="/sessions", status_code=303)
 
 
@@ -501,6 +516,7 @@ def sessions_delete(request: Request, session_id: int):
     )
     conn.commit()
     conn.close()
+    flash(request, "Session deleted")
     return RedirectResponse(url="/sessions", status_code=303)
 
 

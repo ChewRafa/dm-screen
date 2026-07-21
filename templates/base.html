@@ -34,6 +34,12 @@
   </header>
 
   <main class="container">
+    {% set flashes = request.session.pop('_flashes', []) %}
+    {% if flashes %}
+      {% for flash in flashes %}
+      <p class="flash-{{ flash.type }}">{{ flash.message }}</p>
+      {% endfor %}
+    {% endif %}
     {% block content %}{% endblock %}
   </main>
 

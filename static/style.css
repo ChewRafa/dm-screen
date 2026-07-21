@@ -104,6 +104,22 @@ header nav {
   min-height: 3rem;
 }
 
+.flash-success {
+  background: var(--pico-ins-color);
+  color: var(--pico-ins-color-inverse);
+  padding: 0.75rem 1rem;
+  border-radius: var(--pico-border-radius);
+  margin-bottom: 1rem;
+}
+
+.flash-error {
+  background: var(--pico-del-color);
+  color: var(--pico-del-color-inverse);
+  padding: 0.75rem 1rem;
+  border-radius: var(--pico-border-radius);
+  margin-bottom: 1rem;
+}
+
 @media (max-width: 768px) {
   .with-sidebar {
     flex-direction: column;
