@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+<h1>Welcome, {{ username }}</h1>
+
+<div class="grid">
+  <div>
+    <article>
+      <header><h2>Recent Campaigns</h2></header>
+      {% if campaigns %}
+      <ul>
+        {% for c in campaigns %}
+        <li><a href="/campaigns#campaign-{{ c.id }}">{{ c.name }}</a> <small>({{ c.world }})</small></li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p>No campaigns yet. <a href="/campaigns">Create one!</a></p>
+      {% endif %}
+    </article>
+  </div>
+  <div>
+    <article>
+      <header><h2>Recent NPCs</h2></header>
+      {% if npcs %}
+      <ul>
+        {% for n in npcs %}
+        <li>
+          <a href="/npcs#npc-{{ n.id }}">{{ n.name }}</a>
+          {% if n.campaign_name %}<small>({{ n.campaign_name }})</small>{% endif %}
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p>No NPCs yet. <a href="/npcs">Create one!</a></p>
+      {% endif %}
+    </article>
+  </div>
+</div>
+
+<div class="grid">
+  <a href="/campaigns" role="button" class="secondary">Manage Campaigns</a>
+  <a href="/npcs" role="button" class="secondary">Manage NPCs</a>
+  <a href="/combat" role="button" class="secondary">Combat Tools</a>
+  <a href="/sessions" role="button" class="secondary">Session Planner</a>
+</div>
+{% endblock %}

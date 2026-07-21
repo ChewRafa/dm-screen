@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Search{% endblock %}
+{% block content %}
+<h1>Search Results: "{{ query }}"</h1>
+
+{% if campaigns %}
+<h2>Campaigns</h2>
+<ul>
+  {% for c in campaigns %}
+  <li><a href="/campaigns#campaign-{{ c.id }}">{{ c.name }}</a> — {{ c.world }}</li>
+  {% endfor %}
+</ul>
+{% endif %}
+
+{% if npcs %}
+<h2>NPCs & Characters</h2>
+<ul>
+  {% for n in npcs %}
+  <li>
+    <a href="/npcs#npc-{{ n.id }}">{{ n.name }}</a>
+    {% if n.campaign_name %}<small>({{ n.campaign_name }})</small>{% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}
+
+{% if not campaigns and not npcs %}
+<article>
+  <p>No results found for "{{ query }}". Try a different search term.</p>
+</article>
+{% endif %}
+{% endblock %}

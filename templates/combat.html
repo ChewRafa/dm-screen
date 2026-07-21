@@ -1,0 +1,126 @@
+{% extends "base.html" %}
+{% block title %}Combat{% endblock %}
+{% block content %}
+<h1>Combat Tools</h1>
+
+<div class="grid">
+  <div>
+    <article>
+      <header><h2>Dice Roller</h2></header>
+      <div class="dice-grid">
+        <button class="dice-btn" onclick="rollDice('d4')">d4</button>
+        <button class="dice-btn" onclick="rollDice('d6')">d6</button>
+        <button class="dice-btn" onclick="rollDice('d8')">d8</button>
+        <button class="dice-btn" onclick="rollDice('d10')">d10</button>
+        <button class="dice-btn" onclick="rollDice('d12')">d12</button>
+        <button class="dice-btn" onclick="rollDice('d20')">d20</button>
+        <button class="dice-btn" onclick="rollDice('d100')">d100</button>
+      </div>
+      <div class="grid">
+        <label>
+          Count
+          <input type="number" id="dice-count" value="1" min="1" max="100">
+        </label>
+        <label>
+          Modifier
+          <input type="number" id="dice-mod" value="0">
+        </label>
+      </div>
+      <div id="dice-result" style="margin-top: 1rem;">
+        <strong>Result:</strong> <span id="dice-total">—</span>
+        <br><small id="dice-detail"></small>
+      </div>
+      <details>
+        <summary>Roll History</summary>
+        <div id="roll-history">
+          <p><em>No rolls yet</em></p>
+        </div>
+        <button class="secondary outline" onclick="clearHistory()">Clear History</button>
+      </details>
+    </article>
+  </div>
+
+  <div>
+    <article>
+      <header><h2>Initiative Tracker</h2></header>
+      <fieldset>
+        <legend>Import NPCs from Campaign</legend>
+        <div class="grid">
+          <select id="import-campaign" onchange="loadCampaignNpcs()">
+            <option value="">Select a campaign...</option>
+            {% for c in campaigns %}
+            <option value="{{ c.id }}" {% if selected_campaign_id == c.id %}selected{% endif %}>{{ c.name }}</option>
+            {% endfor %}
+          </select>
+          <button type="button" class="secondary outline" id="import-npcs-btn" onclick="importNpcs()" disabled>Import NPCs</button>
+        </div>
+        <small id="import-status"></small>
+      </fieldset>
+      <div class="grid">
+        <label>
+          Creature Name
+          <input type="text" id="init-name" placeholder="Goblin #1" onkeydown="if(event.key==='Enter')addCombatant()">
+        </label>
+        <label>
+          Initiative Roll
+          <input type="number" id="init-roll" value="10" min="1" max="30">
+        </label>
+        <label>
+          HP
+          <input type="number" id="init-hp" value="1" min="0">
+        </label>
+      </div>
+      <button onclick="addCombatant()">Add Combatant</button>
+      <div id="initiative-list" style="margin-top: 1rem;">
+        <p><em>No combatants. Add some to start tracking initiative.</em></p>
+      </div>
+      <footer class="grid">
+        <button class="secondary" onclick="nextTurn()">Next Turn</button>
+        <button class="contrast outline" onclick="resetInitiative()">Reset</button>
+        <button class="secondary outline" onclick="rollAllInitiative()">Roll All d20</button>
+      </footer>
+    </article>
+  </div>
+
+<script>
+let importedNpcs = [];
+
+function loadCampaignNpcs() {
+  const campaignId = document.getElementById('import-campaign').value;
+  const btn = document.getElementById('import-npcs-btn');
+  const status = document.getElementById('import-status');
+  if (!campaignId) {
+    btn.disabled = true;
+    importedNpcs = [];
+    status.textContent = '';
+    return;
+  }
+  btn.disabled = true;
+  status.textContent = 'Loading...';
+  fetch('/combat/npcs?campaign_id=' + campaignId)
+    .then(r => r.json())
+    .then(data => {
+      importedNpcs = data;
+      btn.disabled = data.length === 0;
+      status.textContent = data.length + ' NPC' + (data.length !== 1 ? 's' : '') + ' available to import';
+    })
+    .catch(() => {
+      importedNpcs = [];
+      btn.disabled = true;
+      status.textContent = 'Failed to load NPCs';
+    });
+}
+
+function importNpcs() {
+  importedNpcs.forEach(n => {
+    combatants.push({ name: n.name, init: 10, hp: n.hp, maxHp: n.hp });
+  });
+  combatants.sort((a, b) => b.init - a.init || 0);
+  currentTurnIndex = 0;
+  turnCount = 1;
+  renderInitiative();
+  document.getElementById('import-status').textContent = 'Imported ' + importedNpcs.length + ' NPC' + (importedNpcs.length !== 1 ? 's' : '');
+}
+</script>
+</div>
+{% endblock %}

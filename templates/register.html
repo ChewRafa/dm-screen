@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Register{% endblock %}
+{% block content %}
+<article style="max-width: 400px; margin: 4rem auto;">
+  <hgroup>
+    <h1>Create Account</h1>
+    <h2>Start managing your D&D campaigns</h2>
+  </hgroup>
+  {% if error %}
+  <p style="color: var(--pico-color-red);">{{ error }}</p>
+  {% endif %}
+  <form method="post">
+    <label>
+      Username
+      <input type="text" name="username" required minlength="3" autocomplete="username">
+    </label>
+    <label>
+      Password
+      <input type="password" name="password" required minlength="4" autocomplete="new-password">
+    </label>
+    <button type="submit">Register</button>
+  </form>
+  <p>Already have an account? <a href="/login">Login</a></p>
+</article>
+{% endblock %}

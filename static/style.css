@@ -1,0 +1,120 @@
+body {
+  --sidebar-width: 240px;
+}
+
+header nav {
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.with-sidebar {
+  display: flex;
+  gap: 1rem;
+  align-items: flex-start;
+}
+
+.with-sidebar > aside {
+  flex: 0 0 var(--sidebar-width);
+  position: sticky;
+  top: 1rem;
+  max-height: calc(100vh - 6rem);
+  overflow-y: auto;
+}
+
+.with-sidebar > aside nav ul {
+  margin: 0;
+}
+
+.with-sidebar > aside nav a {
+  padding: 0.5rem;
+  border-radius: var(--pico-border-radius);
+  text-decoration: none;
+  display: block;
+}
+
+.with-sidebar > aside nav a.active {
+  background: var(--pico-primary);
+  color: var(--pico-primary-inverse);
+}
+
+.with-sidebar > main {
+  flex: 1;
+  min-width: 0;
+}
+
+.tab-panel {
+  animation: fadeIn 0.15s ease;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.dice-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.dice-btn {
+  font-size: 1.2rem;
+  padding: 1rem;
+  cursor: pointer;
+  transition: transform 0.1s;
+}
+
+.dice-btn:active {
+  transform: scale(0.95);
+}
+
+.combatant-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.5rem;
+  margin: 0.25rem 0;
+  border-radius: var(--pico-border-radius);
+  background: var(--pico-card-background-color);
+  border-left: 4px solid var(--pico-muted-color);
+}
+
+.combatant-row.active-turn {
+  border-left-color: var(--pico-primary);
+  background: color-mix(in srgb, var(--pico-primary) 10%, var(--pico-card-background-color));
+}
+
+.combatant-row .init-order {
+  font-weight: bold;
+  min-width: 2rem;
+}
+
+.combatant-row .name {
+  flex: 1;
+  margin: 0 0.5rem;
+}
+
+.combatant-row .hp {
+  min-width: 3rem;
+  text-align: center;
+}
+
+#initiative-list {
+  min-height: 3rem;
+}
+
+@media (max-width: 768px) {
+  .with-sidebar {
+    flex-direction: column;
+  }
+  .with-sidebar > aside {
+    flex: none;
+    width: 100%;
+    position: static;
+    max-height: none;
+  }
+  .dice-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}

@@ -1,0 +1,34 @@
+[build-system]
+requires = ["setuptools>=64", "wheel"]
+build-backend = "setuptools.backends._legacy:_Backend"
+
+[project]
+name = "dmscreen"
+version = "0.1.0"
+description = "A web-based Dungeon Master screen for managing campaigns, NPCs, combat, and sessions"
+readme = "README.md"
+license = {text = "MIT"}
+authors = [
+    {name = "DMScreen Contributors"}
+]
+requires-python = ">=3.10"
+dependencies = [
+    "fastapi",
+    "uvicorn",
+    "bcrypt",
+    "jinja2",
+    "itsdangerous",
+    "python-multipart",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest",
+    "httpx",
+]
+
+[tool.setuptools.packages.find]
+include = ["dmscreen*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

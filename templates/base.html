@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DM Screen - {% block title %}Home{% endblock %}</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header class="container-fluid">
+    <nav>
+      <ul>
+        <li><strong><a href="/">DM Screen</a></strong></li>
+      </ul>
+      {% if request and request.session.get("user_id") %}
+      <ul>
+        <li><a href="/">Home</a></li>
+        <li><a href="/campaigns">Campaigns</a></li>
+        <li><a href="/npcs">NPCs</a></li>
+        <li><a href="/combat">Combat</a></li>
+        <li><a href="/sessions">Sessions</a></li>
+      </ul>
+      <ul>
+        <li>
+          <form action="/search" method="get" role="search">
+            <input type="search" name="q" placeholder="Search..." aria-label="Search" minlength="1" required>
+          </form>
+        </li>
+        <li><a href="/logout" role="button" class="secondary outline">Logout</a></li>
+      </ul>
+      {% endif %}
+    </nav>
+  </header>
+
+  <main class="container">
+    {% block content %}{% endblock %}
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

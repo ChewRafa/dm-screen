@@ -1,0 +1,126 @@
+{% extends "base.html" %}
+{% block title %}Campaigns{% endblock %}
+{% block content %}
+<h1>Campaign Settings</h1>
+
+<div class="with-sidebar">
+  <aside>
+    <button class="secondary" onclick="showCampaignTab('new')">+ New Campaign</button>
+    <nav>
+      <ul>
+        {% for c in campaigns %}
+        <li><a href="#" onclick="showCampaignTab('campaign-{{ c.id }}')" class="{% if loop.first %}active{% endif %}">{{ c.name }}</a></li>
+        {% endfor %}
+      </ul>
+    </nav>
+  </aside>
+
+  <main>
+    {% for c in campaigns %}
+    <div id="campaign-{{ c.id }}" class="tab-panel" {% if not loop.first %}style="display:none"{% endif %}>
+      <article>
+        <form method="post" action="/campaigns/{{ c.id }}/update">
+          <header>
+            <hgroup>
+              <h2>{{ c.name }}</h2>
+              <small>Last updated: {{ c.updated_at }}</small>
+            </hgroup>
+          </header>
+          <label>
+            Campaign Name
+            <input type="text" name="name" value="{{ c.name }}" required>
+          </label>
+          <label>
+            Campaign World
+            <input type="text" name="world" value="{{ c.world }}">
+          </label>
+          <label>
+            Description
+            <textarea name="description" rows="4">{{ c.description }}</textarea>
+          </label>
+          <label>
+            Plot Threads
+            <textarea name="plot_threads" rows="4" placeholder="One per line or comma-separated">{{ c.plot_threads }}</textarea>
+          </label>
+          <label>
+            Tags
+            <input type="text" name="tags" value="{{ c.tags }}" placeholder="e.g. fantasy, horror, homebrew">
+          </label>
+          <footer class="grid">
+            <button type="submit">Save Changes</button>
+            <button type="button" class="secondary" onclick="cloneCampaign({{ c.id }})">Clone</button>
+            <button type="button" class="contrast" onclick="deleteCampaign({{ c.id }})">Delete</button>
+          </footer>
+        </form>
+      </article>
+    </div>
+    {% endfor %}
+
+    <div id="campaign-new" class="tab-panel" style="display:none">
+      <article>
+        <form method="post" action="/campaigns">
+          <header><h2>New Campaign</h2></header>
+          <label>
+            Campaign Name
+            <input type="text" name="name" required placeholder="Enter campaign name">
+          </label>
+          <label>
+            Campaign World
+            <input type="text" name="world" placeholder="e.g. Faerûn, Eberron">
+          </label>
+          <label>
+            Description
+            <textarea name="description" rows="4" placeholder="Describe your campaign..."></textarea>
+          </label>
+          <label>
+            Plot Threads
+            <textarea name="plot_threads" rows="4" placeholder="One per line or comma-separated"></textarea>
+          </label>
+          <label>
+            Tags
+            <input type="text" name="tags" placeholder="e.g. fantasy, horror, homebrew">
+          </label>
+          <button type="submit">Create Campaign</button>
+        </form>
+      </article>
+    </div>
+  </main>
+</div>
+
+<form id="clone-form" method="post" style="display:none"></form>
+<form id="delete-form" method="post" style="display:none"></form>
+
+<script>
+function showCampaignTab(id) {
+  document.querySelectorAll('.tab-panel').forEach(el => el.style.display = 'none');
+  const target = document.getElementById(id);
+  if (!target) return;
+  target.style.display = 'block';
+  document.querySelectorAll('aside nav a').forEach(el => el.classList.remove('active'));
+  const link = document.querySelector(`aside nav a[onclick*="'${id}'"]`);
+  if (link) link.classList.add('active');
+  window.location.hash = id;
+}
+
+function cloneCampaign(id) {
+  const form = document.getElementById('clone-form');
+  form.action = `/campaigns/${id}/clone`;
+  form.submit();
+}
+
+function deleteCampaign(id) {
+  if (confirm('Delete this campaign? This cannot be undone.')) {
+    const form = document.getElementById('delete-form');
+    form.action = `/campaigns/${id}/delete`;
+    form.submit();
+  }
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+  const hash = window.location.hash.replace('#', '');
+  if (hash && document.getElementById(hash)) {
+    showCampaignTab(hash);
+  }
+});
+</script>
+{% endblock %}
