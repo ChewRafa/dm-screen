@@ -23,12 +23,14 @@ function initMap() {
   mapState.height = parseInt(img.dataset.height) || img.naturalHeight;
   mapState.imagePath = img.src;
 
-  document.getElementById('npc-list').addEventListener('click', function (e) {
-    const item = e.target.closest('.npc-item');
-    if (item) {
-      setNpcPlacement(parseInt(item.dataset.npcId), item.dataset.npcName);
-    }
-  });
+  if (!isReadOnly()) {
+    document.getElementById('npc-list').addEventListener('click', function (e) {
+      const item = e.target.closest('.npc-item');
+      if (item) {
+        setNpcPlacement(parseInt(item.dataset.npcId), item.dataset.npcName);
+      }
+    });
+  }
 
   drawGrid();
   loadTokens();
