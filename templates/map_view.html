@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% block title %}{{ map.name }}{% endblock %}
+{% block nav %}{% endblock %}
+{% block content %}
+<div id="map-page" class="map-page">
+  <div class="map-main">
+    <div class="map-toolbar">
+      <strong>{{ map.name }}</strong>
+      <span class="map-info">{{ map.width }}×{{ map.height }} · Grid: {{ map.grid_size }}px</span>
+      <a href="/maps" class="secondary outline" style="padding:0.2rem 0.6rem;">← Back</a>
+    </div>
+    <div id="map-container" class="map-container" style="position:relative;display:inline-block;">
+      <img id="map-image" src="/{{ map.image_path }}" alt="{{ map.name }}"
+           style="display:block;max-width:100%;height:auto;"
+           data-width="{{ map.width }}" data-height="{{ map.height }}" data-grid="{{ map.grid_size }}"
+           data-map-id="{{ map.id }}">
+      <canvas id="map-grid" style="position:absolute;top:0;left:0;pointer-events:none;"></canvas>
+      <div id="tokens-layer" style="position:absolute;top:0;left:0;pointer-events:none;"></div>
+    </div>
+  </div>
+
+  <aside class="map-sidebar">
+    <article>
+      <header><strong>NPCs</strong></header>
+      <div id="npc-list">
+        {% if npcs %}
+          {% for n in npcs %}
+          <div class="npc-item" data-npc-id="{{ n.id }}" data-npc-name="{{ n.name|e }}">
+            <span class="npc-color-dot" style="background:#3388ff;"></span>
+            {{ n.name }}
+          </div>
+          {% endfor %}
+        {% else %}
+        <p><small><em>No NPCs in this campaign.</em></small></p>
+        {% endif %}
+      </div>
+    </article>
+
+    <article>
+      <header><strong>New Token</strong></header>
+      <div class="token-form">
+        <label>
+          Label
+          <input type="text" id="new-token-label" placeholder="Chest, Trap, ...">
+        </label>
+        <label>
+          Color
+          <input type="color" id="new-token-color" value="#e74c3c">
+        </label>
+        <div class="grid">
+          <label>
+            Shape
+            <select id="new-token-shape">
+              <option value="circle">Circle</option>
+              <option value="square">Square</option>
+              <option value="diamond">Diamond</option>
+            </select>
+          </label>
+          <label>
+            Size
+            <select id="new-token-size">
+              <option value="0">Tiny (½)</option>
+              <option value="1" selected>Medium (1×1)</option>
+              <option value="2">Large (2×2)</option>
+              <option value="3">Huge (3×3)</option>
+              <option value="4">Gargantuan (4×4)</option>
+            </select>
+          </label>
+        </div>
+        <button id="place-new-btn" class="secondary" onclick="setNewTokenPlacement()">Click map to place</button>
+      </div>
+    </article>
+
+    <article>
+      <header><strong>Tokens on Map</strong></header>
+      <div id="map-token-list">
+        <p><small><em>No tokens placed yet.</em></small></p>
+      </div>
+      <button id="clear-placement" class="contrast outline" style="display:none;margin-top:0.5rem;" onclick="cancelPlacement()">Cancel placement</button>
+    </article>
+  </aside>
+</div>
+
+<script src="/static/map.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+  const img = document.getElementById('map-image');
+  if (img.complete) {
+    initMap();
+  } else {
+    img.onload = initMap;
+  }
+});
+</script>
+{% endblock %}

@@ -1,12 +1,13 @@
 import sqlite3
 import json
 import random
+import uuid
 from contextlib import asynccontextmanager
 import os
 from pathlib import Path
 from datetime import datetime
 
-from fastapi import FastAPI, Request, Form, HTTPException
+from fastapi import FastAPI, Request, Form, HTTPException, UploadFile, File
 from fastapi.responses import RedirectResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
@@ -15,6 +16,8 @@ from starlette.middleware.sessions import SessionMiddleware
 
 BASE_DIR = Path(__file__).parent
 DB_PATH = BASE_DIR / "campaign.db"
+UPLOAD_PATH = BASE_DIR / "static" / "uploads"
+MAX_IMAGE_DIM = 3000
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -98,6 +101,32 @@ def init_db():
             notes TEXT DEFAULT '',
             created_at TEXT DEFAULT (datetime('now')),
             FOREIGN KEY (campaign_id) REFERENCES campaigns(id) ON DELETE CASCADE
+        );
+        CREATE TABLE IF NOT EXISTS maps (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            campaign_id INTEGER NOT NULL,
+            name TEXT NOT NULL,
+            image_path TEXT NOT NULL,
+            grid_size INTEGER NOT NULL DEFAULT 50,
+            width INTEGER NOT NULL DEFAULT 0,
+            height INTEGER NOT NULL DEFAULT 0,
+            created_at TEXT DEFAULT (datetime('now')),
+            updated_at TEXT DEFAULT (datetime('now')),
+            FOREIGN KEY (campaign_id) REFERENCES campaigns(id) ON DELETE CASCADE
+        );
+        CREATE TABLE IF NOT EXISTS map_tokens (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            map_id INTEGER NOT NULL,
+            npc_id INTEGER DEFAULT NULL,
+            label TEXT NOT NULL DEFAULT '',
+            color TEXT NOT NULL DEFAULT '#3388ff',
+            shape TEXT NOT NULL DEFAULT 'circle',
+            size INTEGER NOT NULL DEFAULT 1,
+            grid_x INTEGER NOT NULL DEFAULT 0,
+            grid_y INTEGER NOT NULL DEFAULT 0,
+            created_at TEXT DEFAULT (datetime('now')),
+            FOREIGN KEY (map_id) REFERENCES maps(id) ON DELETE CASCADE,
+            FOREIGN KEY (npc_id) REFERENCES npcs(id) ON DELETE SET NULL
         );
     """)
     conn.commit()
@@ -546,3 +575,211 @@ def search(request: Request, q: str = ""):
         "request": request, "campaigns": campaigns, "npcs": npcs, "query": q,
         "username": request.session.get("username")
     })
+
+
+# ===================== MAPS =====================
+
+def validate_image_size(contents: bytes) -> tuple[int, int] | None:
+    try:
+        from PIL import Image
+        import io
+        img = Image.open(io.BytesIO(contents))
+        w, h = img.size
+        if w > MAX_IMAGE_DIM or h > MAX_IMAGE_DIM:
+            return None
+        return (w, h)
+    except ImportError:
+        return (0, 0)
+    except Exception:
+        return None
+
+
+@app.get("/maps")
+def maps_list(request: Request, campaign_id: int = None):
+    user_id = require_auth(request)
+    conn = get_db()
+    campaigns = conn.execute("SELECT * FROM campaigns WHERE user_id = ? ORDER BY name", (user_id,)).fetchall()
+    maps = []
+    if campaign_id:
+        maps = conn.execute(
+            "SELECT * FROM maps WHERE campaign_id = ? AND campaign_id IN (SELECT id FROM campaigns WHERE user_id = ?) ORDER BY updated_at DESC",
+            (campaign_id, user_id)
+        ).fetchall()
+    conn.close()
+    return templates.TemplateResponse(request, "maps_list.html", {
+        "request": request, "campaigns": campaigns, "maps": maps,
+        "selected_campaign_id": campaign_id,
+        "username": request.session.get("username")
+    })
+
+
+@app.post("/maps")
+def maps_create(
+    request: Request,
+    name: str = Form(...),
+    campaign_id: int = Form(...),
+    grid_size: int = Form(50),
+    file: UploadFile = File(...),
+):
+    user_id = require_auth(request)
+
+    ext = os.path.splitext(file.filename or "image.png")[1].lower()
+    if ext not in (".png", ".jpg", ".jpeg", ".gif", ".webp"):
+        flash(request, "Invalid file type. Allowed: PNG, JPG, GIF, WebP", "error")
+        return RedirectResponse(url="/maps", status_code=303)
+
+    contents = file.file.read()
+
+    dims = validate_image_size(contents)
+    if dims is None:
+        flash(request, f"Image too large. Max {MAX_IMAGE_DIM}x{MAX_IMAGE_DIM}px", "error")
+        return RedirectResponse(url="/maps", status_code=303)
+    w, h = dims
+
+    unique_name = f"{uuid.uuid4().hex}{ext}"
+    file_path = UPLOAD_PATH / unique_name
+    with open(file_path, "wb") as f:
+        f.write(contents)
+
+    conn = get_db()
+    camp = conn.execute("SELECT id FROM campaigns WHERE id=? AND user_id=?", (campaign_id, user_id)).fetchone()
+    if not camp:
+        conn.close()
+        flash(request, "Campaign not found", "error")
+        return RedirectResponse(url="/maps", status_code=303)
+
+    conn.execute(
+        "INSERT INTO maps (campaign_id, name, image_path, grid_size, width, height) VALUES (?, ?, ?, ?, ?, ?)",
+        (campaign_id, name, f"static/uploads/{unique_name}", grid_size, w, h)
+    )
+    conn.commit()
+    conn.close()
+    flash(request, f'Map "{name}" created')
+    return RedirectResponse(url="/maps", status_code=303)
+
+
+@app.get("/maps/{map_id}")
+def maps_view(request: Request, map_id: int):
+    conn = get_db()
+    m = conn.execute("SELECT * FROM maps WHERE id=?", (map_id,)).fetchone()
+    if not m:
+        conn.close()
+        raise HTTPException(status_code=404)
+    npcs = conn.execute(
+        "SELECT id, name FROM npcs WHERE campaign_id=? ORDER BY name",
+        (m["campaign_id"],)
+    ).fetchall()
+    conn.close()
+    return templates.TemplateResponse(request, "map_view.html", {
+        "request": request, "map": m, "npcs": npcs,
+        "username": request.session.get("username") if request.session.get("user_id") else None
+    })
+
+
+@app.post("/maps/{map_id}/update")
+def maps_update(request: Request, map_id: int, name: str = Form(...), grid_size: int = Form(50)):
+    user_id = require_auth(request)
+    conn = get_db()
+    m = conn.execute("SELECT * FROM maps WHERE id=? AND campaign_id IN (SELECT id FROM campaigns WHERE user_id=?)",
+                     (map_id, user_id)).fetchone()
+    if not m:
+        conn.close()
+        raise HTTPException(status_code=404)
+    conn.execute("UPDATE maps SET name=?, grid_size=?, updated_at=datetime('now') WHERE id=?", (name, grid_size, map_id))
+    conn.commit()
+    conn.close()
+    flash(request, f'Map "{name}" updated')
+    return RedirectResponse(url=f"/maps/{map_id}", status_code=303)
+
+
+@app.post("/maps/{map_id}/delete")
+def maps_delete(request: Request, map_id: int):
+    user_id = require_auth(request)
+    conn = get_db()
+    m = conn.execute(
+        "SELECT * FROM maps WHERE id=? AND campaign_id IN (SELECT id FROM campaigns WHERE user_id=?)",
+        (map_id, user_id)
+    ).fetchone()
+    if not m:
+        conn.close()
+        raise HTTPException(status_code=404)
+    image_path = m["image_path"]
+    conn.execute("DELETE FROM maps WHERE id=?", (map_id,))
+    conn.commit()
+    conn.close()
+    if image_path:
+        try:
+            os.remove(BASE_DIR / image_path)
+        except OSError:
+            pass
+    flash(request, "Map deleted")
+    return RedirectResponse(url="/maps", status_code=303)
+
+
+# ===================== MAP TOKENS =====================
+
+@app.get("/maps/{map_id}/tokens")
+def tokens_list(request: Request, map_id: int):
+    conn = get_db()
+    tokens = conn.execute(
+        "SELECT map_tokens.*, npcs.name as npc_name FROM map_tokens "
+        "LEFT JOIN npcs ON map_tokens.npc_id = npcs.id "
+        "WHERE map_tokens.map_id=? ORDER BY map_tokens.created_at",
+        (map_id,)
+    ).fetchall()
+    conn.close()
+    return JSONResponse([dict(t) for t in tokens])
+
+
+@app.post("/maps/{map_id}/tokens")
+async def tokens_create(request: Request, map_id: int):
+    data = await request.json()
+    conn = get_db()
+    m = conn.execute("SELECT id FROM maps WHERE id=?", (map_id,)).fetchone()
+    if not m:
+        conn.close()
+        return JSONResponse({"error": "Map not found"}, status_code=404)
+    cur = conn.execute(
+        "INSERT INTO map_tokens (map_id, npc_id, label, color, shape, size, grid_x, grid_y) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        (map_id, data.get("npc_id"), data.get("label", ""),
+         data.get("color", "#3388ff"), data.get("shape", "circle"),
+         data.get("size", 1), data.get("grid_x", 0), data.get("grid_y", 0))
+    )
+    conn.commit()
+    token_id = cur.lastrowid
+    token = conn.execute("SELECT * FROM map_tokens WHERE id=?", (token_id,)).fetchone()
+    conn.close()
+    return JSONResponse(dict(token))
+
+
+@app.post("/maps/{map_id}/tokens/{token_id}/update")
+async def tokens_update(request: Request, map_id: int, token_id: int):
+    data = await request.json()
+    conn = get_db()
+    token = conn.execute("SELECT * FROM map_tokens WHERE id=? AND map_id=?", (token_id, map_id)).fetchone()
+    if not token:
+        conn.close()
+        return JSONResponse({"error": "Token not found"}, status_code=404)
+    updates = []
+    params = []
+    for field in ("grid_x", "grid_y", "label", "color", "shape", "size", "npc_id"):
+        if field in data:
+            updates.append(f"{field}=?")
+            params.append(data[field])
+    if updates:
+        params.append(token_id)
+        conn.execute(f"UPDATE map_tokens SET {', '.join(updates)} WHERE id=?", params)
+        conn.commit()
+    token = conn.execute("SELECT * FROM map_tokens WHERE id=?", (token_id,)).fetchone()
+    conn.close()
+    return JSONResponse(dict(token))
+
+
+@app.post("/maps/{map_id}/tokens/{token_id}/delete")
+def tokens_delete(request: Request, map_id: int, token_id: int):
+    conn = get_db()
+    conn.execute("DELETE FROM map_tokens WHERE id=? AND map_id=?", (token_id, map_id))
+    conn.commit()
+    conn.close()
+    return JSONResponse({"ok": True})

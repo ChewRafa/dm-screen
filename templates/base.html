@@ -9,6 +9,7 @@
 </head>
 <body>
   <header class="container-fluid">
+    {% block nav %}
     <nav>
       <ul>
         <li><strong><a href="/">DM Screen</a></strong></li>
@@ -20,6 +21,7 @@
         <li><a href="/npcs">NPCs</a></li>
         <li><a href="/combat">Combat</a></li>
         <li><a href="/sessions">Sessions</a></li>
+        <li><a href="/maps">Maps</a></li>
       </ul>
       <ul>
         <li>
@@ -27,10 +29,12 @@
             <input type="search" name="q" placeholder="Search..." aria-label="Search" minlength="1" required>
           </form>
         </li>
+        <li><button id="theme-toggle" class="secondary outline" style="padding:0.2rem 0.6rem;" title="Toggle theme">🌙</button></li>
         <li><a href="/logout" role="button" class="secondary outline">Logout</a></li>
       </ul>
       {% endif %}
     </nav>
+    {% endblock %}
   </header>
 
   <main class="container">
