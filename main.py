@@ -68,6 +68,17 @@ def init_db():
             username TEXT UNIQUE NOT NULL,
             password_hash TEXT NOT NULL
         );
+        PRAGMA user_version = 0;
+    """)
+    # migration to v1: add z_index to map_tokens
+    version = conn.execute("PRAGMA user_version").fetchone()[0]
+    if version < 1:
+        try:
+            conn.execute("ALTER TABLE map_tokens ADD COLUMN z_index INTEGER NOT NULL DEFAULT 0")
+        except sqlite3.OperationalError:
+            pass
+        conn.execute("PRAGMA user_version = 1")
+    conn.executescript("""
         CREATE TABLE IF NOT EXISTS campaigns (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             user_id INTEGER NOT NULL,
@@ -124,6 +135,7 @@ def init_db():
             size INTEGER NOT NULL DEFAULT 1,
             grid_x INTEGER NOT NULL DEFAULT 0,
             grid_y INTEGER NOT NULL DEFAULT 0,
+            z_index INTEGER NOT NULL DEFAULT 0,
             created_at TEXT DEFAULT (datetime('now')),
             FOREIGN KEY (map_id) REFERENCES maps(id) ON DELETE CASCADE,
             FOREIGN KEY (npc_id) REFERENCES npcs(id) ON DELETE SET NULL
@@ -724,7 +736,7 @@ def tokens_list(request: Request, map_id: int):
     tokens = conn.execute(
         "SELECT map_tokens.*, npcs.name as npc_name FROM map_tokens "
         "LEFT JOIN npcs ON map_tokens.npc_id = npcs.id "
-        "WHERE map_tokens.map_id=? ORDER BY map_tokens.created_at",
+        "WHERE map_tokens.map_id=? ORDER BY map_tokens.z_index ASC, map_tokens.created_at ASC",
         (map_id,)
     ).fetchall()
     conn.close()

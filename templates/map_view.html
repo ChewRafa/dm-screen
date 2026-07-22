@@ -15,6 +15,7 @@
            data-width="{{ map.width }}" data-height="{{ map.height }}" data-grid="{{ map.grid_size }}"
            data-map-id="{{ map.id }}">
       <canvas id="map-grid" style="position:absolute;top:0;left:0;pointer-events:none;"></canvas>
+      <div id="drag-highlight" style="position:absolute;top:0;left:0;pointer-events:none;display:none;"></div>
       <div id="tokens-layer" style="position:absolute;top:0;left:0;pointer-events:none;"></div>
     </div>
   </div>
@@ -79,6 +80,64 @@
       <button id="clear-placement" class="contrast outline" style="display:none;margin-top:0.5rem;" onclick="cancelPlacement()">Cancel placement</button>
     </article>
   </aside>
+</div>
+
+<div id="token-edit-modal" class="modal-overlay" style="display:none;">
+  <div class="modal-content">
+    <h3>Edit Token</h3>
+    <form id="token-edit-form">
+      <label>
+        Label
+        <input type="text" id="edit-token-label">
+      </label>
+      <label>
+        Color
+        <input type="color" id="edit-token-color">
+      </label>
+      <div class="grid">
+        <label>
+          Shape
+          <select id="edit-token-shape">
+            <option value="circle">Circle</option>
+            <option value="square">Square</option>
+            <option value="diamond">Diamond</option>
+          </select>
+        </label>
+        <label>
+          Size
+          <select id="edit-token-size">
+            <option value="0">Tiny (½)</option>
+            <option value="1">Medium (1×1)</option>
+            <option value="2">Large (2×2)</option>
+            <option value="3">Huge (3×3)</option>
+            <option value="4">Gargantuan (4×4)</option>
+          </select>
+        </label>
+      </div>
+      <div class="grid">
+        <label>
+          Grid X
+          <input type="number" id="edit-token-gx" min="0">
+        </label>
+        <label>
+          Grid Y
+          <input type="number" id="edit-token-gy" min="0">
+        </label>
+      </div>
+    </form>
+    <div class="modal-actions">
+      <button id="token-edit-save" class="primary">Save</button>
+      <button id="token-edit-cancel" class="secondary">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<div id="token-context-menu" class="context-menu" style="display:none;">
+  <div class="context-menu-item" data-action="edit">Edit Token</div>
+  <div class="context-menu-item" data-action="bring-front">Bring to Front</div>
+  <div class="context-menu-item" data-action="send-back">Send to Back</div>
+  <div class="context-menu-separator"></div>
+  <div class="context-menu-item danger" data-action="delete">Delete Token</div>
 </div>
 
 <script src="/static/map.js"></script>

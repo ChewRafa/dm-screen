@@ -8,7 +8,7 @@ let mapState = {
 
 let tokens = [];
 let placementMode = null;
-let selectedTokenId = null;
+let selectedTokenIds = new Set();
 let dragging = null;
 
 function initMap() {
@@ -100,7 +100,7 @@ function renderAllTokens() {
       list.innerHTML = '<p><small><em>No tokens placed yet.</em></small></p>';
     } else {
       list.innerHTML = tokens.map(t => `
-        <div class="token-list-item ${selectedTokenId === t.id ? 'selected' : ''}" data-token-id="${t.id}">
+        <div class="token-list-item ${selectedTokenIds.has(t.id) ? 'selected' : ''}" data-token-id="${t.id}">
           <span class="token-dot" style="background:${t.color};width:12px;height:12px;display:inline-block;border-radius:50%;"></span>
           <span>${escHtml(t.label || t.npc_name || 'Unnamed')}</span>
           <button class="secondary outline" style="padding:0.1rem 0.3rem;margin-left:auto;" data-token-id="${t.id}">✕</button>
@@ -140,7 +140,7 @@ function renderToken(t) {
   el.style.height = h + 'px';
   el.style.background = t.color;
   el.style.position = 'absolute';
-  el.style.zIndex = 10;
+  el.style.zIndex = t.z_index || 10;
   el.style.cursor = 'grab';
   el.style.display = 'flex';
   el.style.alignItems = 'center';
@@ -158,6 +158,11 @@ function renderToken(t) {
   if (t.shape === 'circle') el.style.borderRadius = '50%';
   else if (t.shape === 'diamond') el.style.clipPath = 'polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%)';
 
+  if (selectedTokenIds.has(t.id)) {
+    el.style.outline = '3px solid #fff';
+    el.style.boxShadow = '0 0 0 5px rgba(51,136,255,0.6)';
+  }
+
   el.addEventListener('mousedown', function (e) {
     e.preventDefault();
     if (placementMode) return;
@@ -168,10 +173,20 @@ function renderToken(t) {
     editToken(t.id);
   });
 
+  el.addEventListener('contextmenu', function (e) {
+    e.preventDefault();
+    e.stopPropagation();
+    showContextMenu(e.clientX, e.clientY, t.id);
+  });
+
   layer.appendChild(el);
 }
 
 function setNpcPlacement(npcId, npcName) {
+  document.getElementById('new-token-label').value = npcName;
+  document.getElementById('new-token-color').value = '#3388ff';
+  document.getElementById('new-token-shape').value = 'circle';
+  document.getElementById('new-token-size').value = '1';
   placementMode = { type: 'npc', npcId, npcName };
   document.getElementById('clear-placement').style.display = 'block';
   document.getElementById('place-new-btn').textContent = 'Place: ' + npcName;
@@ -230,10 +245,10 @@ function onMapClick(e) {
 
   if (placementMode.type === 'npc') {
     data.npc_id = placementMode.npcId;
-    data.label = placementMode.npcName;
-    data.color = '#3388ff';
-    data.shape = 'circle';
-    data.size = 1;
+    data.label = document.getElementById('new-token-label').value.trim() || placementMode.npcName;
+    data.color = document.getElementById('new-token-color').value;
+    data.shape = document.getElementById('new-token-shape').value;
+    data.size = parseInt(document.getElementById('new-token-size').value);
   } else {
     data.npc_id = null;
     data.label = placementMode.label;
@@ -257,25 +272,41 @@ function onMapClick(e) {
 
 function startDrag(tokenId, e) {
   const rect = document.getElementById('map-container').getBoundingClientRect();
-  const token = tokens.find(t => t.id === tokenId);
-  if (!token) return;
+  const primaryToken = tokens.find(t => t.id === tokenId);
+  if (!primaryToken) return;
 
-  selectedTokenId = tokenId;
-  dragging = {
-    tokenId,
-    offsetX: e.clientX - rect.left - token.grid_x * mapState.gridSize * getScale(),
-    offsetY: e.clientY - rect.top - token.grid_y * mapState.gridSize * getScale(),
-    lastGx: token.grid_x,
-    lastGy: token.grid_y,
-  };
-
-  const el = document.getElementById('token-' + tokenId);
-  if (el) {
-    el.style.zIndex = 100;
-    el.style.opacity = '0.8';
-    el.style.cursor = 'grabbing';
+  if (!selectedTokenIds.has(tokenId)) {
+    selectedTokenIds.clear();
+    selectedTokenIds.add(tokenId);
+    renderAllTokens();
   }
 
+  const dragTokens = tokens.filter(t => selectedTokenIds.has(t.id));
+  const startPositions = {};
+  dragTokens.forEach(t => {
+    startPositions[t.id] = { gx: t.grid_x, gy: t.grid_y };
+  });
+
+  dragging = {
+    tokenId,
+    offsetX: e.clientX - rect.left - primaryToken.grid_x * mapState.gridSize * getScale(),
+    offsetY: e.clientY - rect.top - primaryToken.grid_y * mapState.gridSize * getScale(),
+    lastGx: primaryToken.grid_x,
+    lastGy: primaryToken.grid_y,
+    dragTokens,
+    startPositions,
+  };
+
+  dragTokens.forEach(t => {
+    const el = document.getElementById('token-' + t.id);
+    if (el) {
+      el.style.zIndex = 100;
+      el.style.opacity = '0.8';
+      el.style.cursor = 'grabbing';
+    }
+  });
+
+  showDragHighlight(primaryToken);
   document.addEventListener('mousemove', onDrag);
   document.addEventListener('mouseup', endDrag);
 }
@@ -288,18 +319,29 @@ function onDrag(e) {
   const py = e.clientY - rect.top - dragging.offsetY;
   const { gx, gy } = pixelToGrid(px, py);
 
-  const token = tokens.find(t => t.id === dragging.tokenId);
-  if (token) {
-    token.grid_x = gx;
-    token.grid_y = gy;
-    const el = document.getElementById('token-' + token.id);
+  const primaryToken = tokens.find(t => t.id === dragging.tokenId);
+  if (!primaryToken) return;
+
+  const start = dragging.startPositions[dragging.tokenId];
+  const dgx = gx - start.gx;
+  const dgy = gy - start.gy;
+
+  dragging.dragTokens.forEach(t => {
+    const s = dragging.startPositions[t.id];
+    const nx = Math.max(0, s.gx + dgx);
+    const ny = Math.max(0, s.gy + dgy);
+    t.grid_x = nx;
+    t.grid_y = ny;
+    const el = document.getElementById('token-' + t.id);
     if (el) {
-      const s = getScale();
-      const gs = mapState.gridSize * s;
-      el.style.left = (gx * gs) + 'px';
-      el.style.top = (gy * gs) + 'px';
+      const sc = getScale();
+      const gs = mapState.gridSize * sc;
+      el.style.left = (nx * gs) + 'px';
+      el.style.top = (ny * gs) + 'px';
     }
-  }
+  });
+
+  moveDragHighlight(gx, gy, primaryToken.size);
 }
 
 function endDrag() {
@@ -307,23 +349,53 @@ function endDrag() {
   document.removeEventListener('mousemove', onDrag);
   document.removeEventListener('mouseup', endDrag);
 
-  const token = tokens.find(t => t.id === dragging.tokenId);
-  if (token) {
-    if (token.grid_x !== dragging.lastGx || token.grid_y !== dragging.lastGy) {
-      fetch(`/maps/${mapState.id}/tokens/${token.id}/update`, {
+  dragging.dragTokens.forEach(t => {
+    const start = dragging.startPositions[t.id];
+    if (t.grid_x !== start.gx || t.grid_y !== start.gy) {
+      fetch(`/maps/${mapState.id}/tokens/${t.id}/update`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ grid_x: token.grid_x, grid_y: token.grid_y }),
+        body: JSON.stringify({ grid_x: t.grid_x, grid_y: t.grid_y }),
       });
     }
-    const el = document.getElementById('token-' + token.id);
+    const el = document.getElementById('token-' + t.id);
     if (el) {
-      el.style.zIndex = 10;
+      el.style.zIndex = t.z_index || 10;
       el.style.opacity = '1';
       el.style.cursor = 'grab';
     }
-  }
+  });
+
+  hideDragHighlight();
   dragging = null;
+}
+
+function showDragHighlight(token) {
+  const hl = document.getElementById('drag-highlight');
+  if (!hl) return;
+  const s = getScale();
+  const gs = mapState.gridSize * s;
+  const sz = Math.max(token.size, 0.5);
+  hl.style.display = 'block';
+  hl.style.width = (sz * gs) + 'px';
+  hl.style.height = (sz * gs) + 'px';
+  hl.style.left = (token.grid_x * gs) + 'px';
+  hl.style.top = (token.grid_y * gs) + 'px';
+  hl.style.borderColor = token.color;
+}
+
+function moveDragHighlight(gx, gy, size) {
+  const hl = document.getElementById('drag-highlight');
+  if (!hl) return;
+  const s = getScale();
+  const gs = mapState.gridSize * s;
+  hl.style.left = (gx * gs) + 'px';
+  hl.style.top = (gy * gs) + 'px';
+}
+
+function hideDragHighlight() {
+  const hl = document.getElementById('drag-highlight');
+  if (hl) hl.style.display = 'none';
 }
 
 document.addEventListener('click', function (e) {
@@ -336,41 +408,144 @@ document.addEventListener('click', function (e) {
     if (e.target.tagName === 'BUTTON') {
       deleteToken(id);
     } else {
-      selectToken(id);
+      selectToken(id, e.ctrlKey || e.metaKey);
     }
     return;
   }
 
+  if (placementMode) return;
   if (!e.target.closest('.map-token')) {
     deselectToken();
   }
 });
 
-function selectToken(id) {
-  selectedTokenId = id;
-  document.querySelectorAll('.token-list-item').forEach(el => el.classList.remove('selected'));
-  const item = document.querySelector(`.token-list-item[data-token-id="${id}"]`);
-  if (item) item.classList.add('selected');
-  document.querySelectorAll('.map-token').forEach(el => el.style.outline = 'none');
-  const tokenEl = document.getElementById('token-' + id);
-  if (tokenEl) tokenEl.style.outline = '3px solid #fff';
+function selectToken(id, addToSelection) {
+  if (addToSelection) {
+    if (selectedTokenIds.has(id)) {
+      selectedTokenIds.delete(id);
+    } else {
+      selectedTokenIds.add(id);
+    }
+  } else {
+    selectedTokenIds.clear();
+    selectedTokenIds.add(id);
+  }
+  renderAllTokens();
 }
 
 function deselectToken() {
-  selectedTokenId = null;
-  document.querySelectorAll('.token-list-item').forEach(el => el.classList.remove('selected'));
-  document.querySelectorAll('.map-token').forEach(el => el.style.outline = 'none');
+  selectedTokenIds.clear();
+  renderAllTokens();
 }
 
 function editToken(id) {
   const token = tokens.find(t => t.id === id);
   if (!token) return;
-  const newLabel = prompt('Token label:', token.label || token.npc_name || '');
-  if (newLabel === null) return;
+  document.getElementById('edit-token-label').value = token.label || token.npc_name || '';
+  document.getElementById('edit-token-color').value = token.color || '#3388ff';
+  document.getElementById('edit-token-shape').value = token.shape || 'circle';
+  document.getElementById('edit-token-size').value = String(token.size || 1);
+  document.getElementById('edit-token-gx').value = token.grid_x;
+  document.getElementById('edit-token-gy').value = token.grid_y;
+  document.getElementById('token-edit-modal').style.display = 'flex';
+  document.getElementById('token-edit-modal').dataset.tokenId = id;
+}
+
+document.getElementById('token-edit-save').addEventListener('click', function () {
+  const id = parseInt(document.getElementById('token-edit-modal').dataset.tokenId);
+  const token = tokens.find(t => t.id === id);
+  if (!token) return;
+  const data = {
+    label: document.getElementById('edit-token-label').value.trim() || 'Token',
+    color: document.getElementById('edit-token-color').value,
+    shape: document.getElementById('edit-token-shape').value,
+    size: parseInt(document.getElementById('edit-token-size').value),
+    grid_x: parseInt(document.getElementById('edit-token-gx').value) || 0,
+    grid_y: parseInt(document.getElementById('edit-token-gy').value) || 0,
+  };
   fetch(`/maps/${mapState.id}/tokens/${id}/update`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ label: newLabel }),
+    body: JSON.stringify(data),
+  })
+    .then(r => r.json())
+    .then(updated => {
+      Object.assign(token, updated);
+      renderAllTokens();
+      document.getElementById('token-edit-modal').style.display = 'none';
+    });
+});
+
+document.getElementById('token-edit-cancel').addEventListener('click', function () {
+  document.getElementById('token-edit-modal').style.display = 'none';
+});
+
+function deleteToken(id) {
+  if (!confirm('Delete this token?')) return;
+  fetch(`/maps/${mapState.id}/tokens/${id}/delete`, { method: 'POST' })
+    .then(() => {
+      tokens = tokens.filter(t => t.id !== id);
+      selectedTokenIds.delete(id);
+      renderAllTokens();
+    });
+}
+
+// ==================== CONTEXT MENU ====================
+
+let contextTokenId = null;
+
+function showContextMenu(x, y, tokenId) {
+  contextTokenId = tokenId;
+  const menu = document.getElementById('token-context-menu');
+  if (!menu) return;
+  menu.style.display = 'block';
+  menu.style.left = x + 'px';
+  menu.style.top = y + 'px';
+  selectToken(tokenId);
+}
+
+function hideContextMenu() {
+  const menu = document.getElementById('token-context-menu');
+  if (menu) menu.style.display = 'none';
+  contextTokenId = null;
+}
+
+document.addEventListener('click', function (e) {
+  const menu = document.getElementById('token-context-menu');
+  if (menu && menu.style.display === 'block' && !e.target.closest('.context-menu')) {
+    hideContextMenu();
+  }
+});
+
+document.addEventListener('click', function (e) {
+  const item = e.target.closest('.context-menu-item');
+  if (!item) return;
+  const action = item.dataset.action;
+  const id = contextTokenId;
+  if (id == null) return;
+  hideContextMenu();
+  if (action === 'edit') {
+    editToken(id);
+  } else if (action === 'delete') {
+    deleteToken(id);
+  } else if (action === 'bring-front') {
+    bringToFront(id);
+  } else if (action === 'send-back') {
+    sendToBack(id);
+  }
+});
+
+// ==================== Z-ORDER ====================
+
+function bringToFront(tokenId) {
+  const token = tokens.find(t => t.id === tokenId);
+  if (!token) return;
+  const maxZ = tokens.reduce((m, t) => Math.max(m, t.z_index || 0), 0);
+  const newZ = maxZ + 1;
+  fetch(`/maps/${mapState.id}/tokens/${tokenId}/update`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ z_index: newZ }),
   })
     .then(r => r.json())
     .then(updated => {
@@ -379,12 +554,19 @@ function editToken(id) {
     });
 }
 
-function deleteToken(id) {
-  if (!confirm('Delete this token?')) return;
-  fetch(`/maps/${mapState.id}/tokens/${id}/delete`, { method: 'POST' })
-    .then(() => {
-      tokens = tokens.filter(t => t.id !== id);
-      if (selectedTokenId === id) selectedTokenId = null;
+function sendToBack(tokenId) {
+  const token = tokens.find(t => t.id === tokenId);
+  if (!token) return;
+  const minZ = tokens.reduce((m, t) => Math.min(m, t.z_index || 0), 0);
+  const newZ = minZ - 1;
+  fetch(`/maps/${mapState.id}/tokens/${tokenId}/update`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ z_index: newZ }),
+  })
+    .then(r => r.json())
+    .then(updated => {
+      Object.assign(token, updated);
       renderAllTokens();
     });
 }
