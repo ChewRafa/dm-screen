@@ -34,6 +34,13 @@ function initMap() {
 
   drawGrid();
   loadTokens();
+
+  if (isReadOnly()) {
+    const evtSource = new EventSource(`/maps/${mapState.id}/events`);
+    evtSource.addEventListener('token-update', function () {
+      loadTokens();
+    });
+  }
 }
 
 function drawGrid() {

@@ -2,13 +2,14 @@ import sqlite3
 import json
 import random
 import uuid
+import asyncio
 from contextlib import asynccontextmanager
 import os
 from pathlib import Path
 from datetime import datetime
 
 from fastapi import FastAPI, Request, Form, HTTPException, UploadFile, File
-from fastapi.responses import RedirectResponse, JSONResponse
+from fastapi.responses import RedirectResponse, JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 import bcrypt
@@ -18,6 +19,15 @@ BASE_DIR = Path(__file__).parent
 DB_PATH = BASE_DIR / "campaign.db"
 UPLOAD_PATH = BASE_DIR / "static" / "uploads"
 MAX_IMAGE_DIM = 3000
+
+# SSE event bus for VTT live updates
+_vtt_clients: dict[int, list[asyncio.Queue]] = {}
+
+async def notify_vtt(map_id: int):
+    if map_id in _vtt_clients:
+        queues = list(_vtt_clients[map_id])
+        for q in queues:
+            await q.put("refresh")
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -702,6 +712,25 @@ def maps_vtt(request: Request, map_id: int):
     })
 
 
+@app.get("/maps/{map_id}/events")
+async def maps_events(request: Request, map_id: int):
+    queue: asyncio.Queue = asyncio.Queue()
+    _vtt_clients.setdefault(map_id, []).append(queue)
+
+    async def event_stream():
+        try:
+            while True:
+                msg = await queue.get()
+                yield f"event: token-update\ndata: {msg}\n\n"
+        except asyncio.CancelledError:
+            pass
+        finally:
+            if map_id in _vtt_clients and queue in _vtt_clients[map_id]:
+                _vtt_clients[map_id].remove(queue)
+
+    return StreamingResponse(event_stream(), media_type="text/event-stream")
+
+
 @app.post("/maps/{map_id}/update")
 def maps_update(request: Request, map_id: int, name: str = Form(...), grid_size: int = Form(50)):
     user_id = require_auth(request)
@@ -774,6 +803,7 @@ async def tokens_create(request: Request, map_id: int):
          data.get("size", 1), data.get("grid_x", 0), data.get("grid_y", 0))
     )
     conn.commit()
+    await notify_vtt(map_id)
     token_id = cur.lastrowid
     token = conn.execute("SELECT * FROM map_tokens WHERE id=?", (token_id,)).fetchone()
     conn.close()
@@ -799,16 +829,18 @@ async def tokens_update(request: Request, map_id: int, token_id: int):
         params.append(token_id)
         conn.execute(f"UPDATE map_tokens SET {', '.join(updates)} WHERE id=?", params)
         conn.commit()
+    await notify_vtt(map_id)
     token = conn.execute("SELECT * FROM map_tokens WHERE id=?", (token_id,)).fetchone()
     conn.close()
     return JSONResponse(dict(token))
 
 
 @app.post("/maps/{map_id}/tokens/{token_id}/delete")
-def tokens_delete(request: Request, map_id: int, token_id: int):
+async def tokens_delete(request: Request, map_id: int, token_id: int):
     require_auth(request)
     conn = get_db()
     conn.execute("DELETE FROM map_tokens WHERE id=? AND map_id=?", (token_id, map_id))
     conn.commit()
+    await notify_vtt(map_id)
     conn.close()
     return JSONResponse({"ok": True})
