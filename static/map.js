@@ -11,6 +11,10 @@ let placementMode = null;
 let selectedTokenIds = new Set();
 let dragging = null;
 
+function isReadOnly() {
+  return document.body.dataset.readOnly === 'true';
+}
+
 function initMap() {
   const img = document.getElementById('map-image');
   mapState.id = parseInt(img.dataset.mapId);
@@ -163,21 +167,23 @@ function renderToken(t) {
     el.style.boxShadow = '0 0 0 5px rgba(51,136,255,0.6)';
   }
 
-  el.addEventListener('mousedown', function (e) {
-    e.preventDefault();
-    if (placementMode) return;
-    startDrag(t.id, e);
-  });
+  if (!isReadOnly()) {
+    el.addEventListener('mousedown', function (e) {
+      e.preventDefault();
+      if (placementMode) return;
+      startDrag(t.id, e);
+    });
 
-  el.addEventListener('dblclick', function () {
-    editToken(t.id);
-  });
+    el.addEventListener('dblclick', function () {
+      editToken(t.id);
+    });
 
-  el.addEventListener('contextmenu', function (e) {
-    e.preventDefault();
-    e.stopPropagation();
-    showContextMenu(e.clientX, e.clientY, t.id);
-  });
+    el.addEventListener('contextmenu', function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      showContextMenu(e.clientX, e.clientY, t.id);
+    });
+  }
 
   layer.appendChild(el);
 }

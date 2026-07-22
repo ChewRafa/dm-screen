@@ -137,6 +137,17 @@ header nav {
 
 /* ==================== MAP PAGE ==================== */
 
+.vtt-page {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: calc(100vh - 4rem);
+}
+
+.vtt-page .map-container {
+  margin: 0 auto;
+}
+
 .map-page {
   display: flex;
   gap: 1rem;

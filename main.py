@@ -672,6 +672,7 @@ def maps_create(
 
 @app.get("/maps/{map_id}")
 def maps_view(request: Request, map_id: int):
+    user_id = require_auth(request)
     conn = get_db()
     m = conn.execute("SELECT * FROM maps WHERE id=?", (map_id,)).fetchone()
     if not m:
@@ -685,6 +686,19 @@ def maps_view(request: Request, map_id: int):
     return templates.TemplateResponse(request, "map_view.html", {
         "request": request, "map": m, "npcs": npcs,
         "username": request.session.get("username") if request.session.get("user_id") else None
+    })
+
+
+@app.get("/maps/{map_id}/vtt")
+def maps_vtt(request: Request, map_id: int):
+    conn = get_db()
+    m = conn.execute("SELECT * FROM maps WHERE id=?", (map_id,)).fetchone()
+    if not m:
+        conn.close()
+        raise HTTPException(status_code=404)
+    conn.close()
+    return templates.TemplateResponse(request, "vtt_view.html", {
+        "request": request, "map": m,
     })
 
 
@@ -745,6 +759,7 @@ def tokens_list(request: Request, map_id: int):
 
 @app.post("/maps/{map_id}/tokens")
 async def tokens_create(request: Request, map_id: int):
+    require_auth(request)
     data = await request.json()
     conn = get_db()
     m = conn.execute("SELECT id FROM maps WHERE id=?", (map_id,)).fetchone()
@@ -767,6 +782,7 @@ async def tokens_create(request: Request, map_id: int):
 
 @app.post("/maps/{map_id}/tokens/{token_id}/update")
 async def tokens_update(request: Request, map_id: int, token_id: int):
+    require_auth(request)
     data = await request.json()
     conn = get_db()
     token = conn.execute("SELECT * FROM map_tokens WHERE id=? AND map_id=?", (token_id, map_id)).fetchone()
@@ -790,6 +806,7 @@ async def tokens_update(request: Request, map_id: int, token_id: int):
 
 @app.post("/maps/{map_id}/tokens/{token_id}/delete")
 def tokens_delete(request: Request, map_id: int, token_id: int):
+    require_auth(request)
     conn = get_db()
     conn.execute("DELETE FROM map_tokens WHERE id=? AND map_id=?", (token_id, map_id))
     conn.commit()
