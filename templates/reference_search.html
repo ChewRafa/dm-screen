@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Reference Search{% endblock %}
+{% block content %}
+<h1>Reference Search{% if query %} &ldquo;{{ query }}&rdquo;{% endif %}</h1>
+
+<form action="/reference/search" method="get" role="search" autocomplete="off" class="ref-search-form">
+  <input type="search" name="q" value="{{ query }}" placeholder="Search rules, monsters, spells..." aria-label="Search rules, monsters, spells" minlength="1" required>
+  {% if type %}<input type="hidden" name="type" value="{{ type }}">{% endif %}
+  <button type="submit" class="secondary">Search</button>
+</form>
+
+<nav class="ref-search-chips" aria-label="Filter by category">
+  <a href="/reference/search?q={{ query | urlencode }}" class="chip {{ 'chip-active' if not type else '' }}">All</a>
+  {% for slug, label in chips %}
+  <a href="/reference/search?q={{ query | urlencode }}&type={{ slug }}" class="chip {{ 'chip-active' if type == slug else '' }}">{{ label }}</a>
+  {% endfor %}
+</nav>
+
+{% if query %}
+<p class="ref-search-count">
+  {% if total == 0 %}
+  No results found for &ldquo;{{ query }}&rdquo;{% if type %} in {{ type_label }}{% endif %}.
+  {% elif total == 1 %}
+  1 result{% if type %} in {{ type_label }}{% endif %} for &ldquo;{{ query }}&rdquo;.
+  {% else %}
+  {{ total }} results{% if type %} in {{ type_label }}{% endif %} for &ldquo;{{ query }}&rdquo;{% if total > results|length %}. Showing the first {{ results|length }}{% endif %}.
+  {% endif %}
+</p>
+{% endif %}
+
+{% if results %}
+<ul class="ref-search-list">
+  {% for r in results %}
+  <li class="ref-search-row">
+    <a href="{{ r.url }}">
+      <span class="ref-search-name">{{ r.name }}</span>
+      {% if r.subtitle %}<span class="ref-search-subtitle">{{ r.subtitle }}</span>{% endif %}
+      <span class="search-dropdown-badge">{{ r.label }}</span>
+      {% if r.source %}<span class="ref-search-source">{{ r.source }}</span>{% endif %}
+    </a>
+  </li>
+  {% endfor %}
+</ul>
+{% elif query %}
+<article class="ref-search-empty">
+  <p>No results found{% if type %} for {{ type_label }}{% endif %}. Try a different term or category.</p>
+  <p><a href="/search?q={{ query | urlencode }}">Search campaigns &amp; NPCs</a> instead?</p>
+</article>
+{% endif %}
+{% endblock %}

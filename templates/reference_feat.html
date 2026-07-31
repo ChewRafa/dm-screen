@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}{{ row['name'] }} - Feat{% endblock %}
+{% block content %}
+<nav aria-label="breadcrumb">
+  <ul>
+    <li><a href="/">Home</a></li>
+    <li><a href="#" onclick="history.back(); return false;">Back</a></li>
+  </ul>
+</nav>
+
+<article class="ref-card">
+  <header>
+    <hgroup>
+      <h1>{{ row['name'] }}</h1>
+      <p>Feat{% if row['category'] %} · {{ row['category'] }}{% endif %}</p>
+    </hgroup>
+    <span class="ref-source-badge">{{ row['source'] }}</span>
+  </header>
+
+  {% if row['prerequisite'] %}
+  <p><strong>Prerequisite:</strong> {{ row['prerequisite'] }}</p>
+  {% endif %}
+
+  <section class="ref-body">
+    {{ render_entries(data.get('entries', [])) | safe }}
+  </section>
+</article>
+{% endblock %}

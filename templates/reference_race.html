@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}{{ row['name'] }} - Race{% endblock %}
+{% block content %}
+<nav aria-label="breadcrumb">
+  <ul>
+    <li><a href="/">Home</a></li>
+    <li><a href="#" onclick="history.back(); return false;">Back</a></li>
+  </ul>
+</nav>
+
+<article class="ref-card">
+  <header>
+    <hgroup>
+      <h1>{{ row['name'] }}</h1>
+      <p>
+        {% if entity_type == 'subrace' %}{{ label }} of {{ row['race_name'] }}{% else %}{{ label }}{% endif %}
+        {% if row['size'] %} · {{ row['size'] }} size{% endif %}
+      </p>
+    </hgroup>
+    <span class="ref-source-badge">{{ row['source'] }}</span>
+  </header>
+
+  <dl class="ref-detail-list">
+    {% if row['speed'] %}
+    <div><dt>Speed</dt><dd>{{ row['speed'] }} ft.</dd></div>
+    {% endif %}
+    {% if row['darkvision'] %}
+    <div><dt>Darkvision</dt><dd>{{ row['darkvision'] }} ft.</dd></div>
+    {% endif %}
+    {% if row['lineage'] %}
+    <div><dt>Lineage</dt><dd>{{ row['lineage'] }}</dd></div>
+    {% endif %}
+    {% if row['has_subraces'] %}
+    <div><dt>Subraces</dt><dd>Yes</dd></div>
+    {% endif %}
+  </dl>
+
+  <section class="ref-body">
+    {{ render_entries(data.get('entries', [])) | safe }}
+  </section>
+</article>
+{% endblock %}

@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}{{ row['name'] }} - Item{% endblock %}
+{% block content %}
+<nav aria-label="breadcrumb">
+  <ul>
+    <li><a href="/">Home</a></li>
+    <li><a href="#" onclick="history.back(); return false;">Back</a></li>
+  </ul>
+</nav>
+
+<article class="ref-itemcard">
+  <header>
+    <hgroup>
+      <h1>{{ row['name'] }}</h1>
+      <p>
+        {% if row['rarity'] and row['rarity'] != 'none' %}{{ row['rarity']|capitalize }}{% endif %}
+        {% if row['type_code'] %}{% if row['rarity'] and row['rarity'] != 'none' %} {{ row['type_code'] }}{% else %}{{ row['type_code'] }}{% endif %}{% endif %}
+      </p>
+    </hgroup>
+    <span class="ref-source-badge">{{ row['source'] }}</span>
+  </header>
+
+  {% if row['requires_attune'] %}
+  <div class="ref-badges">
+    <span class="ref-badge">Requires Attunement{% if row['attune_tags'] %} ({{ row['attune_tags'] }}){% endif %}</span>
+    {% if row['tier'] %}<span class="ref-badge">Tier {{ row['tier'] }}</span>{% endif %}
+  </div>
+  {% endif %}
+
+  <dl class="ref-detail-list">
+    {% if row['type_code'] %}
+    <div><dt>Type</dt><dd>{{ row['type_code'] }}</dd></div>
+    {% endif %}
+    {% if row['rarity'] %}
+    <div><dt>Rarity</dt><dd>{{ row['rarity']|capitalize }}</dd></div>
+    {% endif %}
+    {% if row['weight'] %}
+    <div><dt>Weight</dt><dd>{{ row['weight'] }} lb.</dd></div>
+    {% endif %}
+    {% if row['value_cp'] %}
+    <div><dt>Value</dt><dd>{{ row['value_cp']|value_str }}</dd></div>
+    {% endif %}
+    {% if row['requires_attune'] %}
+    <div><dt>Attunement</dt><dd>Required{% if row['attune_tags'] %} ({{ row['attune_tags'] }}){% endif %}</dd></div>
+    {% endif %}
+  </dl>
+
+  <section class="ref-body">
+    {{ render_entries(data.get('entries', [])) | safe }}
+  </section>
+</article>
+{% endblock %}

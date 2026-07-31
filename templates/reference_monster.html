@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% block title %}{{ row['name'] }} - Monster{% endblock %}
+{% block content %}
+<nav aria-label="breadcrumb">
+  <ul>
+    <li><a href="/">Home</a></li>
+    <li><a href="#" onclick="history.back(); return false;">Back</a></li>
+  </ul>
+</nav>
+
+<article class="ref-statblock">
+  <header>
+    <hgroup>
+      <h1>{{ row['name'] }}</h1>
+      <p>
+        {{ row['size'] or '' }}{% if row['type_name'] %} {{ row['type_name'] }}{% endif %}{% if row['alignment_code'] %}, {{ row['alignment_code'] }}{% endif %}
+        {% if row['cr'] %} · CR {{ row['cr'] }}{% endif %}
+      </p>
+    </hgroup>
+    <span class="ref-source-badge">{{ row['source'] }}</span>
+  </header>
+
+  <div class="grid ref-meta-grid">
+    <div class="ref-meta-box">
+      <h5>Armor Class</h5>
+      <p>{{ row['ac'] or '—' }}</p>
+    </div>
+    <div class="ref-meta-box">
+      <h5>Hit Points</h5>
+      <p>
+        {{ row['hp_average'] or '—' }}{% if row['hp_formula'] %}<small> ({{ row['hp_formula'] }})</small>{% endif %}
+      </p>
+    </div>
+    <div class="ref-meta-box">
+      <h5>Speed</h5>
+      <p>{{ meta_speed or '—' }}</p>
+    </div>
+  </div>
+
+  <div class="grid ref-abilities">
+    {% for key, label in [('str','STR'),('dex','DEX'),('con','CON'),('int','INT'),('wis','WIS'),('cha','CHA')] %}
+    <div class="ref-ability">
+      <strong>{{ label }}</strong>
+      <span>{{ row[key] }}</span>
+      <small>{{ '+' if (row[key]|default(0) - 10) // 2 >= 0 else '' }}{{ (row[key]|default(0) - 10) // 2 }}</small>
+    </div>
+    {% endfor %}
+  </div>
+
+  <dl class="ref-detail-list">
+    {% if meta_saves %}
+    <div><dt>Saving Throws</dt><dd>{{ meta_saves }}</dd></div>
+    {% endif %}
+    {% if meta_skills %}
+    <div><dt>Skills</dt><dd>{{ meta_skills }}</dd></div>
+    {% endif %}
+    {% if meta_vulnerable %}
+    <div><dt>Damage Vulnerabilities</dt><dd>{{ meta_vulnerable }}</dd></div>
+    {% endif %}
+    {% if meta_resist %}
+    <div><dt>Damage Resistances</dt><dd>{{ meta_resist }}</dd></div>
+    {% endif %}
+    {% if meta_immune %}
+    <div><dt>Damage Immunities</dt><dd>{{ meta_immune }}</dd></div>
+    {% endif %}
+    {% if meta_cond_immune %}
+    <div><dt>Condition Immunities</dt><dd>{{ meta_cond_immune }}</dd></div>
+    {% endif %}
+    {% if meta_senses %}
+    <div><dt>Senses</dt><dd>{{ meta_senses }}</dd></div>
+    {% endif %}
+    {% if meta_languages %}
+    <div><dt>Languages</dt><dd>{{ meta_languages }}</dd></div>
+    {% endif %}
+    {% if row['passive'] %}
+    <div><dt>Passive Perception</dt><dd>{{ row['passive'] }}</dd></div>
+    {% endif %}
+    {% if row['xp'] %}
+    <div><dt>Experience</dt><dd>{{ row['xp'] }} XP</dd></div>
+    {% endif %}
+  </dl>
+
+  {% if spellcasting_html %}
+  <section class="ref-section-block">{{ spellcasting_html | safe }}</section>
+  {% endif %}
+  {% if traits_html %}
+  <section class="ref-section-block">{{ traits_html | safe }}</section>
+  {% endif %}
+  {% if actions_html %}
+  <section class="ref-section-block">
+    <h3 class="ref-section-title">Actions</h3>{{ actions_html | safe }}
+  </section>
+  {% endif %}
+  {% if reactions_html %}
+  <section class="ref-section-block">
+    <h3 class="ref-section-title">Reactions</h3>{{ reactions_html | safe }}
+  </section>
+  {% endif %}
+  {% if legendary_html %}
+  <section class="ref-section-block">
+    <h3 class="ref-section-title">Legendary Actions</h3>{{ legendary_html | safe }}
+  </section>
+  {% endif %}
+  {% if lair_html %}
+  <section class="ref-section-block">
+    <h3 class="ref-section-title">Lair Actions</h3>{{ lair_html | safe }}
+  </section>
+  {% endif %}
+</article>
+{% endblock %}

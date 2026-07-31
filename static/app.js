@@ -176,3 +176,215 @@ function rollAllInitiative() {
   turnCount = 1;
   renderInitiative();
 }
+
+// ==================== REFERENCE SEARCH AUTOCOMPLETE ====================
+
+(function initSearchAutocomplete() {
+  const widget = document.getElementById('search-widget');
+  const input = document.getElementById('search-input');
+  const dropdown = document.getElementById('search-dropdown');
+  if (!widget || !input || !dropdown) return;
+
+  let debounceTimer = null;
+  let currentController = null;
+  let items = [];
+  let activeIndex = -1;
+  let query = '';
+
+  function escapeHtml(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function escapedToken(t) {
+    return t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  }
+
+  function highlight(name, tokens) {
+    let escaped = escapeHtml(name);
+    tokens.filter(Boolean).forEach(t => {
+      const re = new RegExp('(' + escapedToken(t) + ')', 'gi');
+      escaped = escaped.replace(re, '<mark>$1</mark>');
+    });
+    return escaped;
+  }
+
+  function setExpanded(expanded) {
+    input.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+    if (!expanded) input.setAttribute('aria-activedescendant', '');
+  }
+
+  function markActive() {
+    const rows = dropdown.querySelectorAll('.search-dropdown-item');
+    rows.forEach((row, i) => {
+      const isActive = i === activeIndex;
+      row.classList.toggle('active', isActive);
+      row.setAttribute('aria-selected', isActive ? 'true' : 'false');
+    });
+    input.setAttribute('aria-activedescendant', activeIndex >= 0 ? 'search-opt-' + activeIndex : '');
+  }
+
+  function closeDropdown() {
+    dropdown.hidden = true;
+    dropdown.innerHTML = '';
+    items = [];
+    activeIndex = -1;
+    setExpanded(false);
+  }
+
+  function renderLoading() {
+    dropdown.innerHTML = '<li class="search-dropdown-loading" role="presentation"><small>Searching&hellip;</small></li>';
+    dropdown.hidden = false;
+    setExpanded(true);
+  }
+
+  function renderDropdown(results) {
+    dropdown.innerHTML = '';
+    activeIndex = -1;
+
+    if (results.length === 0) {
+      const empty = document.createElement('li');
+      empty.className = 'search-dropdown-empty';
+      empty.setAttribute('role', 'presentation');
+      empty.innerHTML = '<small>No matches for &ldquo;' + escapeHtml(query) + '&rdquo;. Try a different term.</small>';
+      dropdown.appendChild(empty);
+    } else {
+      results.forEach((r, i) => {
+        const li = document.createElement('li');
+        li.className = 'search-dropdown-item';
+        li.setAttribute('role', 'option');
+        li.setAttribute('id', 'search-opt-' + i);
+        li.setAttribute('aria-selected', 'false');
+        li.innerHTML = `
+          <a href="${escapeHtml(r.url)}">
+            <span class="search-dropdown-name">${highlight(r.name, input.value.toLowerCase().split(/\s+/))}</span>
+            <span class="search-dropdown-subtitle">${escapeHtml(r.subtitle)}</span>
+            <span class="search-dropdown-badge">${escapeHtml(r.label)}</span>
+          </a>`;
+        li.addEventListener('mousedown', (e) => {
+          e.preventDefault();
+          window.location.href = r.url;
+        });
+        dropdown.appendChild(li);
+      });
+    }
+
+    const footer = document.createElement('li');
+    footer.className = 'search-dropdown-footer';
+    footer.setAttribute('role', 'presentation');
+    const viewAll = document.createElement('a');
+    viewAll.href = '/reference/search?q=' + encodeURIComponent(query);
+    viewAll.textContent = results.length > 0 ? 'View all results' : 'Search reference data';
+    footer.appendChild(viewAll);
+    const camp = document.createElement('a');
+    camp.href = '/search?q=' + encodeURIComponent(query);
+    camp.textContent = 'Search campaigns & NPCs';
+    footer.appendChild(camp);
+    dropdown.appendChild(footer);
+
+    dropdown.hidden = false;
+    setExpanded(true);
+  }
+
+  function runSearch(q) {
+    q = q.trim();
+    if (q.length < 2) {
+      closeDropdown();
+      return;
+    }
+    query = q;
+    if (currentController) currentController.abort();
+    currentController = new AbortController();
+    renderLoading();
+    fetch('/api/search?q=' + encodeURIComponent(q), { signal: currentController.signal })
+      .then(res => {
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return res.json();
+      })
+      .then(data => {
+        items = data.results || [];
+        renderDropdown(items);
+      })
+      .catch((err) => {
+        if (err.name === 'AbortError') return;
+        console.error('Search autocomplete failed:', err);
+        dropdown.innerHTML = '<li class="search-dropdown-error" role="presentation"><small>Search failed. Try again.</small></li>';
+        dropdown.hidden = false;
+      });
+  }
+
+  input.addEventListener('input', () => {
+    clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(() => runSearch(input.value), 200);
+  });
+
+  // Fired when the native clear button is used on type="search"
+  input.addEventListener('search', () => {
+    if (!input.value) {
+      clearTimeout(debounceTimer);
+      closeDropdown();
+    }
+  });
+
+  input.addEventListener('keydown', (e) => {
+    const count = items.length;
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      if (dropdown.hidden || count === 0) return;
+      activeIndex = Math.min(activeIndex + 1, count - 1);
+      markActive();
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (dropdown.hidden || count === 0) return;
+      activeIndex = Math.max(activeIndex - 1, -1);
+      markActive();
+    } else if (e.key === 'Enter') {
+      const q = input.value.trim();
+      if (activeIndex >= 0 && items[activeIndex]) {
+        e.preventDefault();
+        window.location.href = items[activeIndex].url;
+      } else if (q.length >= 2) {
+        e.preventDefault();
+        window.location.href = '/reference/search?q=' + encodeURIComponent(q);
+      }
+      // otherwise fall through to the form submit
+    } else if (e.key === 'Escape') {
+      if (!dropdown.hidden) {
+        e.preventDefault();
+        closeDropdown();
+      }
+    }
+  });
+
+  // Close when focus leaves the widget (allow a beat for mousedown navigation)
+  widget.addEventListener('focusout', (e) => {
+    if (widget.contains(e.relatedTarget)) return;
+    setTimeout(closeDropdown, 120);
+  });
+
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('#search-widget')) {
+      closeDropdown();
+    }
+  });
+
+  // Shortcuts: Ctrl/Cmd+K, or "/" when not typing elsewhere, focuses search
+  document.addEventListener('keydown', (e) => {
+    const tag = document.activeElement && document.activeElement.tagName;
+    const typing = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+      e.preventDefault();
+      input.focus();
+      input.select();
+    } else if (e.key === '/' && !typing) {
+      e.preventDefault();
+      input.focus();
+      input.select();
+    }
+  });
+})();
+

@@ -25,9 +25,16 @@
       </ul>
       <ul>
         <li>
-          <form action="/search" method="get" role="search">
-            <input type="search" name="q" placeholder="Search..." aria-label="Search" minlength="1" required>
-          </form>
+          <div id="search-widget">
+            <form action="/reference/search" method="get" role="search" autocomplete="off">
+              <div class="search-box">
+                <svg class="search-box-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><line x1="21" y1="21" x2="16.5" y2="16.5"></line></svg>
+                <input type="search" id="search-input" name="q" placeholder="Search rules, monsters, spells..." aria-label="Search rules, monsters, spells" role="combobox" aria-autocomplete="list" aria-controls="search-dropdown" aria-expanded="false" minlength="1" required>
+                <kbd class="search-box-kbd" title="Press Ctrl+K to focus search">Ctrl K</kbd>
+              </div>
+            </form>
+            <ul id="search-dropdown" class="search-dropdown" role="listbox" hidden></ul>
+          </div>
         </li>
         <li><button id="theme-toggle" class="secondary outline" style="padding:0.2rem 0.6rem;" title="Toggle theme">🌙</button></li>
         <li><a href="/logout" role="button" class="secondary outline">Logout</a></li>
@@ -47,6 +54,6 @@
     {% block content %}{% endblock %}
   </main>
 
-  <script src="/static/app.js"></script>
+  <script src="/static/app.js?v=3"></script>
 </body>
 </html>

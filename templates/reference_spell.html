@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}{{ row['name'] }} - Spell{% endblock %}
+{% block content %}
+<nav aria-label="breadcrumb">
+  <ul>
+    <li><a href="/">Home</a></li>
+    <li><a href="#" onclick="history.back(); return false;">Back</a></li>
+  </ul>
+</nav>
+
+<article class="ref-spellcard">
+  <header>
+    <hgroup>
+      <h1>{{ row['name'] }}</h1>
+      <p>
+        {% if row['level'] == 0 %}Cantrip {{ school_name }}
+        {% else %}{{ row['level'] }}{% if row['level'] == 1 %}st{% elif row['level'] == 2 %}nd{% elif row['level'] == 3 %}rd{% else %}th{% endif %}-level {{ school_name }}{% endif %}
+      </p>
+    </hgroup>
+    <span class="ref-source-badge">{{ row['source'] }}</span>
+  </header>
+
+  {% if row['ritual'] or row['concentration'] %}
+  <div class="ref-badges">
+    {% if row['ritual'] %}<span class="ref-badge">Ritual</span>{% endif %}
+    {% if row['concentration'] %}<span class="ref-badge">Concentration</span>{% endif %}
+  </div>
+  {% endif %}
+
+  <dl class="ref-detail-list">
+    <div><dt>Casting Time</dt><dd>{{ row['time_number'] or '—' }} {{ row['time_unit'] or '' }}</dd></div>
+    <div><dt>Range</dt><dd>
+      {{ row['range_type'] or '—' }}{% if row['range_distance'] %} ({{ row['range_distance'] }} ft.){% endif %}
+    </dd></div>
+    <div><dt>Components</dt><dd>
+      {% if row['components_v'] %}V{% endif %}{% if row['components_s'] %}{% if row['components_v'] %}, {% endif %}S{% endif %}{% if row['components_m'] %}{% if row['components_v'] or row['components_s'] %}, {% endif %}M ({{ row['components_m'] }}){% endif %}
+    </dd></div>
+    <div><dt>Duration</dt><dd>{{ row['duration'] or row['duration_type'] or '—' }}</dd></div>
+    {% if row['requires_save'] %}
+    <div><dt>Saving Throw</dt><dd>{{ row['requires_save'] }}</dd></div>
+    {% endif %}
+    {% if row['requires_attack'] %}
+    <div><dt>Attack</dt><dd>Spell attack roll</dd></div>
+    {% endif %}
+    {% if row['damage_type'] %}
+    <div><dt>Damage</dt><dd>{{ row['damage_type'] }}</dd></div>
+    {% endif %}
+    {% if classes %}
+    <div><dt>Classes</dt><dd>{{ classes | join(', ') }}</dd></div>
+    {% endif %}
+  </dl>
+
+  <section class="ref-body">
+    {{ render_entries(data.get('entries', [])) | safe }}
+  </section>
+
+  {% if data.get('entriesHigherLevel') %}
+  <section class="ref-body">
+    <h3 class="ref-section-title">At Higher Levels</h3>
+    {{ render_entries(data.get('entriesHigherLevel')) | safe }}
+  </section>
+  {% endif %}
+</article>
+{% endblock %}

@@ -3,8 +3,10 @@ import json
 import random
 import uuid
 import asyncio
-from contextlib import asynccontextmanager
+import re
 import os
+from contextlib import asynccontextmanager
+from html import escape
 from pathlib import Path
 from datetime import datetime
 
@@ -16,7 +18,7 @@ import bcrypt
 from starlette.middleware.sessions import SessionMiddleware
 
 BASE_DIR = Path(__file__).parent
-DB_PATH = BASE_DIR / "campaign.db"
+DB_PATH = BASE_DIR / "data" / "5etools.db"
 UPLOAD_PATH = BASE_DIR / "static" / "uploads"
 MAX_IMAGE_DIM = 3000
 
@@ -32,12 +34,21 @@ async def notify_vtt(map_id: int):
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     init_db()
+    ensure_fts_index()
     yield
 
 app = FastAPI(lifespan=lifespan)
 app.add_middleware(SessionMiddleware, secret_key=os.getenv("DMSECRET_KEY", "dmscreen-secret-change-in-production"))
 app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
 templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
+
+
+@app.middleware("http")
+async def no_cache_static(request: Request, call_next):
+    response = await call_next(request)
+    if request.url.path.startswith("/static/"):
+        response.headers["Cache-Control"] = "no-cache"
+    return response
 
 
 @app.exception_handler(HTTPException)
@@ -155,9 +166,293 @@ def init_db():
     conn.close()
 
 
+# ===================== 5e.tools REFERENCE DATA =====================
+
+REF_DB_PATH = BASE_DIR / "data" / "5etools.db"
+
+# Table name (FTS entity_type slug) -> display label for the dropdown badge
+ENTITY_TABLES = {
+    "monster": "Monster",
+    "spell": "Spell",
+    "item": "Item",
+    "baseitem": "Item",
+    "feat": "Feat",
+    "race": "Race",
+    "subrace": "Subrace",
+    "class_entry": "Class",
+    "subclass": "Subclass",
+    "background": "Background",
+    "optional_feature": "Optional Feature",
+    "condition_entry": "Condition",
+    "deity": "Deity",
+    "language_entry": "Language",
+    "action_entry": "Action",
+    "char_option": "Character Option",
+    "psionic": "Psionic",
+    "object_entry": "Object",
+    "vehicle": "Vehicle",
+    "trap_entry": "Trap / Hazard",
+    "reward": "Reward",
+    "cult": "Cult / Boon",
+    "variant_rule": "Variant Rule",
+    "skill": "Skill",
+    "sense": "Sense",
+    "deck": "Deck",
+    "encounter": "Encounter",
+    "name_table": "Name Generator",
+    "table_entry": "Random Table",
+    "legendary_group": "Legendary Group",
+    "source": "Source",
+}
 
 
+def get_ref_db():
+    conn = sqlite3.connect(str(REF_DB_PATH))
+    conn.row_factory = sqlite3.Row
+    return conn
 
+
+def ensure_fts_index():
+    """Rebuild the FTS search index from the reference tables if it is missing."""
+    if not REF_DB_PATH.exists():
+        return
+    conn = get_ref_db()
+    try:
+        exists = conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='fts_search'"
+        ).fetchone()
+        if not exists:
+            import importlib.util
+            spec = importlib.util.spec_from_file_location(
+                "etl_5etools", str(BASE_DIR / "scripts" / "etl_5etools.py")
+            )
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+            print("Rebuilding full-text search index...")
+            mod.build_fts_index(conn)
+    finally:
+        conn.close()
+
+
+# ---- Entry / tag rendering -------------------------------------------------
+
+def render_inline_tags(text, conn):
+    """Convert 5e.tools inline tags ({@spell X}, {@dice 2d6}, {@dc 15}, ...) to HTML."""
+    if not isinstance(text, str):
+        return str(text) if text else ""
+
+    def repl(m):
+        tag = m.group(1)
+        inner = m.group(2)
+        parts = [p.strip() for p in inner.split("|")]
+        arg = parts[0]
+        if tag in ("i", "em"):
+            return f"<em>{escape(arg)}</em>"
+        if tag in ("b", "strong"):
+            return f"<strong>{escape(arg)}</strong>"
+        if tag == "s":
+            return f"<s>{escape(arg)}</s>"
+        if tag == "u":
+            return f"<u>{escape(arg)}</u>"
+        if tag == "note":
+            return f"<span class='ref-note'>{escape(arg)}</span>"
+        if tag == "h":
+            return f"<strong>{escape(arg)}</strong>"
+        if tag in ("dice", "dc", "hit", "chance", "damage", "scaledice", "skill", "lang", "sense"):
+            return escape(arg)
+        if tag == "link":
+            url = parts[0]
+            label = parts[1] if len(parts) > 1 else url
+            return f'<a href="{escape(url)}" target="_blank" rel="noopener">{escape(label)}</a>'
+        if tag in ("spell", "creature", "item", "condition", "class", "race", "feat"):
+            table = {
+                "spell": "spell", "creature": "monster", "item": "item",
+                "condition": "condition_entry", "class": "class_entry",
+                "race": "race", "feat": "feat",
+            }[tag]
+            ref = conn.execute(
+                f"SELECT id, name FROM {table} WHERE lower(name) = lower(?) LIMIT 1", (arg,)
+            ).fetchone()
+            if ref:
+                return f'<a href="/reference/{table}/{ref["id"]}">{escape(ref["name"])}</a>'
+            return escape(arg)
+        return escape(arg)
+
+    return re.sub(r"\{@([a-zA-Z0-9]+)[:\s]+([^}]*)\}", repl, text)
+
+
+def render_table_block(block, conn):
+    labels = block.get("colLabels", [])
+    rows = block.get("rows", [])
+    header = "".join(f"<th>{escape(str(l))}</th>" for l in labels) if labels else ""
+    body = "".join(
+        f"<tr>{''.join(f'<td>{render_inline_tags(str(c), conn)}</td>' for c in row)}</tr>"
+        for row in rows
+    )
+    return f"<table class='ref-table'><thead><tr>{header}</tr></thead><tbody>{body}</tbody></table>"
+
+
+def render_entries(blocks, conn, depth=0):
+    """Render a 5e.tools entries array (strings + typed dict blocks) to HTML."""
+    if not blocks:
+        return ""
+    out = []
+    for b in blocks:
+        if isinstance(b, str):
+            out.append(f"<p>{render_inline_tags(b, conn)}</p>")
+        elif isinstance(b, dict):
+            t = b.get("type")
+            if t == "entries":
+                name = b.get("name")
+                inner = render_entries(b.get("entries", []), conn, depth + 1)
+                if name:
+                    out.append(f'<h5 class="ref-entry-name">{escape(name)}</h5>{inner}')
+                else:
+                    out.append(inner)
+            elif t == "list":
+                items = []
+                for it in b.get("items", []):
+                    if isinstance(it, dict):
+                        items.append(f"<li>{render_entries([it], conn, depth + 1)}</li>")
+                    elif isinstance(it, list):
+                        items.append(f"<li>{render_entries(it, conn, depth + 1)}</li>")
+                    else:
+                        items.append(f"<li>{render_inline_tags(it, conn)}</li>")
+                out.append("<ul>" + "".join(items) + "</ul>")
+            elif t == "table":
+                out.append(render_table_block(b, conn))
+            elif t == "quote":
+                q = render_inline_tags(b.get("text", ""), conn)
+                by = b.get("by")
+                out.append(
+                    f"<blockquote><p>{q}</p>{f'<cite>{escape(by)}</cite>' if by else ''}</blockquote>"
+                )
+            elif t == "inset":
+                out.append(f"<div class='ref-inset'>{render_entries(b.get('entries', []), conn, depth + 1)}</div>")
+            elif t == "options":
+                items = []
+                for o in b.get("items", []):
+                    if isinstance(o, dict):
+                        items.append(
+                            f"<li><strong>{escape(o.get('name', ''))}</strong>"
+                            f"{render_entries(o.get('entries', []), conn, depth + 1)}</li>"
+                        )
+                out.append(f"<ul class='ref-options'>{''.join(items)}</ul>")
+            elif t == "items":
+                for it in b.get("items", []):
+                    if isinstance(it, dict):
+                        out.append(f"<h5 class='ref-entry-name'>{escape(it.get('name', ''))}</h5>")
+                        out.append(render_entries(it.get("entries", []), conn, depth + 1))
+            elif t == "attack":
+                out.append(f"<p>{render_inline_tags(b.get('text', ''), conn)}</p>")
+            elif t in ("abilityDc", "abilityAttackMod"):
+                attrs = " ".join(b.get("attributes", []))
+                out.append(f"<p><em>{escape(b.get('name', ''))}</em>{(' ' + escape(attrs)) if attrs else ''}</p>")
+            else:
+                if "entries" in b:
+                    out.append(render_entries(b["entries"], conn, depth + 1))
+                elif "name" in b:
+                    out.append(f"<h5 class='ref-entry-name'>{escape(b['name'])}</h5>")
+    return "".join(out)
+
+
+def render_named_sections(items, conn, section_class="ref-section"):
+    """Render monster-style named blocks: {name, entries}."""
+    if not items:
+        return ""
+    out = []
+    for it in items:
+        if isinstance(it, dict):
+            out.append(f"<h4 class='{section_class}'>{escape(it.get('name', ''))}</h4>")
+            out.append(render_entries(it.get("entries", []), conn))
+    return "".join(out)
+
+
+def render_monster_spellcasting(spellcasting, conn):
+    out = []
+    ordinals = {"0": "Cantrips", "1": "1st level", "2": "2nd level", "3": "3rd level"}
+    for sc in spellcasting:
+        out.append(f"<h4 class='ref-section'>{escape(sc.get('name', 'Spellcasting'))}</h4>")
+        out.append(render_entries(sc.get("headerEntries", []), conn))
+        spells = sc.get("spells", {})
+        rows = []
+        for lvl in sorted(spells.keys(), key=lambda k: int(k) if str(k).isdigit() else 99):
+            info = spells[lvl]
+            if not isinstance(info, dict):
+                continue
+            slots = info.get("slots")
+            spell_list = info.get("spells", [])
+            label = ordinals.get(str(lvl), f"{lvl} level")
+            prefix = f"{slots} slots each: " if slots else ""
+            names = ", ".join(render_inline_tags(s, conn) for s in spell_list)
+            rows.append(f"<tr><td>{label}</td><td>{prefix}{names}</td></tr>")
+        if rows:
+            out.append(f"<table class='ref-table'><tbody>{''.join(rows)}</tbody></table>")
+        out.append(render_entries(sc.get("footerEntries", []), conn))
+    return "".join(out)
+
+
+def value_str(value_cp):
+    if not value_cp:
+        return None
+    value_cp = int(value_cp)
+    gp, rem = divmod(value_cp, 100)
+    sp, cp = divmod(rem, 10)
+    parts = []
+    if gp:
+        parts.append(f"{gp} gp")
+    if sp:
+        parts.append(f"{sp} sp")
+    if cp:
+        parts.append(f"{cp} cp")
+    return ", ".join(parts)
+
+
+def ability_mod(score):
+    if not isinstance(score, (int, float)):
+        return 0
+    return (int(score) - 10) // 2
+
+
+def flatten_items(items):
+    if not items:
+        return None
+    parts = []
+    for it in items:
+        if isinstance(it, str):
+            parts.append(it)
+        elif isinstance(it, dict):
+            if isinstance(it.get("immune"), list):
+                parts.append(" and ".join(it["immune"]))
+            if it.get("note"):
+                parts.append(f"({it['note']})")
+    return ", ".join(parts) if parts else None
+
+
+def ability_dict_str(d):
+    if not d:
+        return None
+    return ", ".join(f"{k} {v}" for k, v in d.items())
+
+
+def speed_str(spd):
+    if not isinstance(spd, dict):
+        return spd
+    parts = []
+    for key in ("walk", "burrow", "climb", "fly", "swim"):
+        v = spd.get(key)
+        if v is None:
+            continue
+        if isinstance(v, dict):
+            s = f"{v.get('number', '')} ft." + (" (hover)" if v.get("hover") else "")
+        else:
+            s = f"{v} ft."
+        parts.append(s if key == "walk" else f"{key} {s}")
+    return ", ".join(parts)
+
+
+templates.env.filters["ability_mod"] = ability_mod
+templates.env.filters["value_str"] = value_str
 def hash_password(password: str) -> str:
     return bcrypt.hashpw(password.encode(), bcrypt.gensalt()).decode()
 
@@ -597,6 +892,175 @@ def search(request: Request, q: str = ""):
         "request": request, "campaigns": campaigns, "npcs": npcs, "query": q,
         "username": request.session.get("username")
     })
+
+
+def search_reference(conn, q: str = "", entity_type: str = "", limit: int = 25):
+    """Full-text search over the 5e reference index.
+
+    Returns (query, total, results). `results` is capped at `limit` entries and
+    optionally narrowed to a single entity_type slug.
+    """
+    q = (q or "").strip()
+    tokens = re.findall(r"[a-z0-9]+", q.lower()) if len(q) >= 2 else []
+    if not tokens:
+        return q, 0, []
+
+    def to_result(r):
+        return {
+            "entity_type": r["entity_type"],
+            "entity_id": r["entity_id"],
+            "name": r["name"],
+            "source": r["source"],
+            "label": ENTITY_TABLES.get(r["entity_type"], r["entity_type"]),
+            "subtitle": r["subtitle"],
+            "url": f"/reference/{r['entity_type']}/{r['entity_id']}",
+        }
+
+    merged = {}
+    # 1) Name matches first: ordered substring catches compound names ("fire bal" -> Fireball)
+    if len(tokens) > 1:
+        name_like = "%" + "%".join(tokens) + "%"
+        for r in conn.execute(
+            "SELECT entity_type, entity_id, name, source, subtitle FROM fts_search WHERE LOWER(name) LIKE ?",
+            (name_like,),
+        ):
+            key = (r["entity_type"], r["entity_id"])
+            if key not in merged:
+                merged[key] = to_result(r)
+    # 2) FTS prefix match for content and remaining name matches
+    match = " AND ".join(f'"{t}"*' for t in tokens)
+    fetch_limit = limit * 4 if entity_type else limit
+    try:
+        rows = conn.execute(
+            """SELECT entity_type, entity_id, name, source, subtitle,
+                      bm25(fts_search, 0.1, 1.0, 10.0, 2.0, 1.0, 0.3) AS rank
+               FROM fts_search WHERE fts_search MATCH ? ORDER BY rank LIMIT ?""",
+            (match, fetch_limit),
+        ).fetchall()
+    except sqlite3.OperationalError:
+        return q, 0, []
+    for r in rows:
+        key = (r["entity_type"], r["entity_id"])
+        if key not in merged:
+            merged[key] = to_result(r)
+
+    if entity_type:
+        merged = {k: v for k, v in merged.items() if v["entity_type"] == entity_type}
+    results = list(merged.values())[:limit]
+    return q, len(merged), results
+
+
+@app.get("/api/search")
+def api_search(request: Request, q: str = "", type: str = ""):
+    require_auth(request)
+    conn = get_ref_db()
+    try:
+        q, total, results = search_reference(conn, q, entity_type=type, limit=25)
+    finally:
+        conn.close()
+    return JSONResponse({"query": q, "type": type, "total": total, "results": results})
+
+
+@app.get("/reference/search")
+def reference_search(request: Request, q: str = "", type: str = ""):
+    require_auth(request)
+    if type not in ENTITY_TABLES:
+        type = ""
+    conn = get_ref_db()
+    try:
+        q, total, results = search_reference(conn, q, entity_type=type, limit=100)
+    finally:
+        conn.close()
+    chips = sorted(ENTITY_TABLES.items(), key=lambda kv: kv[1].lower())
+    return templates.TemplateResponse(request, "reference_search.html", {
+        "request": request,
+        "query": q,
+        "type": type,
+        "type_label": ENTITY_TABLES.get(type, type),
+        "total": total,
+        "results": results,
+        "chips": chips,
+        "username": request.session.get("username"),
+    })
+
+
+# ===================== 5e.tools REFERENCE DETAIL PAGES =====================
+
+def _fetch_reference_row(entity_type: str, entity_id: int):
+    if entity_type not in ENTITY_TABLES:
+        raise HTTPException(status_code=404)
+    conn = get_ref_db()
+    row = conn.execute(f'SELECT * FROM "{entity_type}" WHERE id = ?', (entity_id,)).fetchone()
+    if not row:
+        conn.close()
+        raise HTTPException(status_code=404)
+    data = from_json(row["data"]) if "data" in row.keys() else {}
+    row = dict(row)
+    return conn, row, data
+
+
+@app.get("/reference/{entity_type}/{entity_id}")
+def reference_detail(request: Request, entity_type: str, entity_id: int):
+    conn, row, data = _fetch_reference_row(entity_type, entity_id)
+    label = ENTITY_TABLES.get(entity_type, entity_type)
+    ctx = {
+        "request": request,
+        "entity_type": entity_type,
+        "label": label,
+        "row": row,
+        "data": data,
+        "username": request.session.get("username") if request.session.get("user_id") else None,
+        "render_entries": lambda blocks: render_entries(blocks, conn),
+    }
+
+    if entity_type == "monster":
+        traits_html = render_named_sections(data.get("trait"), conn)
+        actions_html = render_named_sections(data.get("action"), conn)
+        reactions_html = render_named_sections(data.get("reaction"), conn)
+        legendary_html = render_named_sections(data.get("legendary"), conn)
+        lair_html = render_named_sections(data.get("lair"), conn)
+        spellcasting_html = render_monster_spellcasting(data.get("spellcasting", []), conn)
+        ctx.update({
+            "traits_html": traits_html, "actions_html": actions_html,
+            "reactions_html": reactions_html, "legendary_html": legendary_html,
+            "lair_html": lair_html, "spellcasting_html": spellcasting_html,
+            "meta_saves": ability_dict_str(data.get("save")),
+            "meta_skills": ability_dict_str(data.get("skill")),
+            "meta_speed": speed_str(data.get("speed")),
+            "meta_resist": flatten_items(data.get("resist")),
+            "meta_immune": flatten_items(data.get("immune")),
+            "meta_vulnerable": flatten_items(data.get("vulnerable")),
+            "meta_cond_immune": flatten_items(data.get("conditionImmune")),
+            "meta_senses": ", ".join(data.get("senses", [])) if data.get("senses") else None,
+            "meta_languages": ", ".join(data.get("languages", [])) if data.get("languages") else None,
+        })
+        template = "reference_monster.html"
+    elif entity_type == "spell":
+        classes = conn.execute(
+            "SELECT class_name FROM spell_class WHERE spell_name = ? AND spell_source = ? ORDER BY class_name",
+            (row["name"], row["source"]),
+        ).fetchall()
+        ctx["classes"] = [c["class_name"] for c in classes]
+        school = conn.execute("SELECT name FROM school WHERE code = ?", (row["school_code"],)).fetchone()
+        ctx["school_name"] = school["name"] if school else row["school_code"]
+        template = "reference_spell.html"
+    elif entity_type in ("item", "baseitem"):
+        template = "reference_item.html"
+    elif entity_type in ("feat",):
+        template = "reference_feat.html"
+    elif entity_type in ("race", "subrace"):
+        template = "reference_race.html"
+    elif entity_type in ("class_entry", "subclass"):
+        template = "reference_class.html"
+    else:
+        extra_cols = {k: row[k] for k in row.keys() if k not in ("id", "name", "source", "data") and row[k] is not None}
+        ctx["extra_cols"] = extra_cols
+        template = "reference_generic.html"
+
+    resp = templates.TemplateResponse(request, template, ctx)
+    _ = resp.body  # force render while the DB connection is still open
+    conn.close()
+    return resp
 
 
 # ===================== MAPS =====================

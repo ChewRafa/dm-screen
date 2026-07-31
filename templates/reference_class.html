@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}{{ row['name'] }} - Class{% endblock %}
+{% block content %}
+<nav aria-label="breadcrumb">
+  <ul>
+    <li><a href="/">Home</a></li>
+    <li><a href="#" onclick="history.back(); return false;">Back</a></li>
+  </ul>
+</nav>
+
+<article class="ref-card">
+  <header>
+    <hgroup>
+      <h1>{{ row['name'] }}</h1>
+      <p>
+        {% if entity_type == 'subclass' %}{{ row['class_name'] }} · Subclass{% else %}Class{% endif %}
+        {% if row['edition'] %} · {{ row['edition'] }}{% endif %}
+      </p>
+    </hgroup>
+    <span class="ref-source-badge">{{ row['source'] }}</span>
+  </header>
+
+  <dl class="ref-detail-list">
+    {% if row['hd_faces'] %}
+    <div><dt>Hit Die</dt><dd>d{{ row['hd_faces'] }}</dd></div>
+    {% endif %}
+    {% if row['primary_ability'] %}
+    <div><dt>Primary Ability</dt><dd>{{ row['primary_ability'] }}</dd></div>
+    {% endif %}
+    {% if row['spellcasting_ability'] %}
+    <div><dt>Spellcasting Ability</dt><dd>{{ row['spellcasting_ability'] }}</dd></div>
+    {% endif %}
+    {% if row['subclass_title'] %}
+    <div><dt>Subclass Title</dt><dd>{{ row['subclass_title'] }}</dd></div>
+    {% endif %}
+  </dl>
+
+  <section class="ref-body">
+    {{ render_entries(data.get('entries', [])) | safe }}
+  </section>
+</article>
+{% endblock %}
