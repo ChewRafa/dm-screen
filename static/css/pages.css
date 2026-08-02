@@ -92,6 +92,21 @@
   transform: scale(0.95);
 }
 
+.dice-result {
+  margin-top: 1rem;
+  min-height: 2.5rem;
+}
+
+#roll-history {
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+#roll-history > div {
+  padding: 0.25rem 0;
+  border-bottom: 1px solid var(--c-border);
+}
+
 .combatant-row {
   display: flex;
   justify-content: space-between;

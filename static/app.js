@@ -1,50 +1,47 @@
-// ==================== DICE ROLLER ====================
+// ==================== DICE ROLLER (Alpine) ====================
 
-let rollHistory = [];
+window.diceRoller = function () {
+  return {
+    count: 1,
+    mod: 0,
+    total: '—',
+    detail: '',
+    history: [],
+    rolling: false,
+    async roll(dice) {
+      this.rolling = true;
+      try {
+        const res = await fetch('/combat/roll', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ dice, count: this.count })
+        });
+        const data = await res.json();
+        if (data && data.error) throw new Error(data.error);
 
-async function rollDice(dice) {
-  const count = parseInt(document.getElementById('dice-count').value) || 1;
-  const mod = parseInt(document.getElementById('dice-mod').value) || 0;
-
-  try {
-    const res = await fetch('/combat/roll', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ dice, count })
-    });
-    const data = await res.json();
-
-    const total = data.total + mod;
-    document.getElementById('dice-total').textContent = total;
-    document.getElementById('dice-detail').textContent =
-      `${count}${dice}: [${data.rolls.join(', ')}]${mod !== 0 ? ` + ${mod}` : ''}`;
-
-    const entry = {
-      dice,
-      count,
-      rolls: data.rolls,
-      rawTotal: data.total,
-      mod,
-      total,
-      time: new Date().toLocaleTimeString()
-    };
-    rollHistory.unshift(entry);
-    renderHistory();
-  } catch (e) {
-    document.getElementById('dice-total').textContent = 'Error!';
-  }
-}
-
-function renderHistory() {
-  const el = document.getElementById('roll-history');
-  if (rollHistory.length === 0) {
-    el.innerHTML = '<p><em>No rolls yet</em></p>';
-    return;
-  }
-  el.innerHTML = rollHistory.map(r =>
-    `<div><strong>${r.time}</strong> ${r.count}${r.dice} → <strong>${r.total}</strong> <small>(${r.rolls.join(', ')}${r.mod !== 0 ? ` + ${r.mod}` : ''})</small></div>`
-  ).join('');
-}
+        const total = (data.total || 0) + this.mod;
+        this.total = total;
+        this.detail = `${this.count}${dice}: [${(data.rolls || []).join(', ')}]${this.mod !== 0 ? ` + ${this.mod}` : ''}`;
+        this.history.unshift({
+          time: new Date().toLocaleTimeString(),
+          dice,
+          count: this.count,
+          rolls: data.rolls || [],
+          mod: this.mod,
+          total
+        });
+      } catch (e) {
+        this.total = 'Error!';
+        this.detail = e.message;
+      } finally {
+        this.rolling = false;
+      }
+    },
+    clearHistory() {
+      this.history = [];
+    },
+  };
+};
 
 // ==================== THEME TOGGLE ====================
 
@@ -250,107 +247,99 @@ document.addEventListener('htmx:responseError', function (e) {
   window.pushToast('Request failed (' + status + '). Try again.', 'error');
 });
 
-function clearHistory() {
-  rollHistory = [];
-  renderHistory();
-}
+// ==================== INITIATIVE TRACKER (Alpine) ====================
 
-// ==================== INITIATIVE TRACKER ====================
-
-let combatants = [];
-let currentTurnIndex = 0;
-let turnCount = 1;
-
-function addCombatant() {
-  const name = document.getElementById('init-name').value.trim();
-  const init = parseInt(document.getElementById('init-roll').value) || 0;
-  const hp = parseInt(document.getElementById('init-hp').value) || 1;
-
-  if (!name) return;
-
-  combatants.push({ name, init, hp, maxHp: hp });
-  combatants.sort((a, b) => b.init - a.init || 0);
-  currentTurnIndex = 0;
-  turnCount = 1;
-  renderInitiative();
-
-  document.getElementById('init-name').value = '';
-  document.getElementById('init-roll').value = '10';
-  document.getElementById('init-hp').value = '1';
-  document.getElementById('init-name').focus();
-}
-
-function renderInitiative() {
-  const el = document.getElementById('initiative-list');
-
-  if (combatants.length === 0) {
-    el.innerHTML = '<p><em>No combatants. Add some to start tracking initiative.</em></p>';
-    return;
-  }
-
-  const header = `<div class="grid" style="font-weight:bold;padding:0.25rem 0.5rem;">
-    <span>#</span><span>Name</span><span>Init</span><span>HP</span><span></span>
-  </div>`;
-
-  const rows = combatants.map((c, i) => {
-    const isActive = i === currentTurnIndex;
-    return `<div class="combatant-row ${isActive ? 'active-turn' : ''}">
-      <span class="init-order">${i + 1}</span>
-      <span class="name"><strong>${c.name}</strong>${isActive ? ' ← Current' : ''}</span>
-      <span>${c.init}</span>
-      <span class="hp">
-        <input type="number" value="${c.hp}" min="0" style="width:4rem;padding:0.2rem;"
-               onchange="updateHp(${i}, this.value)" title="Update HP">
-        / ${c.maxHp}
-      </span>
-      <button class="secondary outline" style="padding:0.2rem 0.5rem;" onclick="removeCombatant(${i})">✕</button>
-    </div>`;
-  }).join('');
-
-  el.innerHTML = header + rows +
-    `<p><small>Turn ${turnCount} — Round ${Math.floor((turnCount - 1) / combatants.length) + 1}</small></p>`;
-}
-
-function nextTurn() {
-  if (combatants.length === 0) return;
-  currentTurnIndex = (currentTurnIndex + 1) % combatants.length;
-  turnCount++;
-  renderInitiative();
-}
-
-function updateHp(index, value) {
-  const hp = parseInt(value) || 0;
-  combatants[index].hp = Math.max(0, hp);
-  renderInitiative();
-}
-
-function removeCombatant(index) {
-  combatants.splice(index, 1);
-  if (index < currentTurnIndex) {
-    currentTurnIndex--;
-  } else if (currentTurnIndex >= combatants.length && combatants.length > 0) {
-    currentTurnIndex = 0;
-  }
-  renderInitiative();
-}
-
-function resetInitiative() {
-  combatants = [];
-  currentTurnIndex = 0;
-  turnCount = 1;
-  renderInitiative();
-}
-
-function rollAllInitiative() {
-  if (combatants.length === 0) return;
-  combatants.forEach(c => {
-    c.init = Math.floor(Math.random() * 20) + 1;
-  });
-  combatants.sort((a, b) => b.init - a.init || 0);
-  currentTurnIndex = 0;
-  turnCount = 1;
-  renderInitiative();
-}
+window.initiativeTracker = function () {
+  return {
+    combatants: [],
+    currentTurnIndex: 0,
+    turnCount: 1,
+    name: '',
+    initRoll: 10,
+    hp: 1,
+    selectedCampaign: '',
+    importing: false,
+    availableNpcs: [],
+    importStatus: '',
+    add() {
+      const name = this.name.trim();
+      if (!name) return;
+      this.combatants.push({
+        name,
+        init: parseInt(this.initRoll, 10) || 0,
+        hp: parseInt(this.hp, 10) || 1,
+        maxHp: parseInt(this.hp, 10) || 1,
+      });
+      this.combatants.sort((a, b) => b.init - a.init || 0);
+      this.currentTurnIndex = 0;
+      this.turnCount = 1;
+      this.name = '';
+      this.initRoll = 10;
+      this.hp = 1;
+    },
+    updateHp(i, value) {
+      const hp = parseInt(value, 10) || 0;
+      this.combatants[i].hp = Math.max(0, hp);
+    },
+    remove(i) {
+      this.combatants.splice(i, 1);
+      if (i < this.currentTurnIndex) {
+        this.currentTurnIndex--;
+      } else if (this.currentTurnIndex >= this.combatants.length && this.combatants.length > 0) {
+        this.currentTurnIndex = 0;
+      }
+    },
+    nextTurn() {
+      if (this.combatants.length === 0) return;
+      this.currentTurnIndex = (this.currentTurnIndex + 1) % this.combatants.length;
+      this.turnCount++;
+    },
+    reset() {
+      this.combatants = [];
+      this.currentTurnIndex = 0;
+      this.turnCount = 1;
+    },
+    rollAll() {
+      if (this.combatants.length === 0) return;
+      this.combatants.forEach(c => { c.init = Math.floor(Math.random() * 20) + 1; });
+      this.combatants.sort((a, b) => b.init - a.init || 0);
+      this.currentTurnIndex = 0;
+      this.turnCount = 1;
+    },
+    round() {
+      return this.combatants.length ? Math.floor((this.turnCount - 1) / this.combatants.length) + 1 : 1;
+    },
+    loadNpcs(campaignId) {
+      if (!campaignId) {
+        this.availableNpcs = [];
+        this.importStatus = '';
+        return;
+      }
+      this.importing = true;
+      this.importStatus = 'Loading...';
+      fetch('/combat/npcs?campaign_id=' + campaignId)
+        .then(r => r.json())
+        .then(data => {
+          this.availableNpcs = data || [];
+          this.importStatus = this.availableNpcs.length + ' NPC' + (this.availableNpcs.length !== 1 ? 's' : '') + ' available to import';
+        })
+        .catch(() => {
+          this.availableNpcs = [];
+          this.importStatus = 'Failed to load NPCs';
+        })
+        .finally(() => { this.importing = false; });
+    },
+    importNpcs() {
+      this.availableNpcs.forEach(n => {
+        this.combatants.push({ name: n.name, init: 10, hp: n.hp, maxHp: n.hp });
+      });
+      this.combatants.sort((a, b) => b.init - a.init || 0);
+      this.currentTurnIndex = 0;
+      this.turnCount = 1;
+      this.importStatus = 'Imported ' + this.availableNpcs.length + ' NPC' + (this.availableNpcs.length !== 1 ? 's' : '');
+    },
+  };
+};
 
 // ==================== REFERENCE SEARCH AUTOCOMPLETE ====================
 

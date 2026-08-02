@@ -109,9 +109,14 @@ def test_npc_sidebar_filter_by_campaign(client):
 
     # attach npc to campaign
     client.post("/npcs", data={"name": "Unbound One", "campaign_id": "0"}, follow_redirects=False)
-    # find npc id
+    # find the npc id by scanning anchor blocks for the one whose text is "Unbound One"
     nr = client.get("/npcs")
-    npc_id = int(re.search(r"/npcs/panel/(\d+)", nr.text).group(1))
+    npc_id = None
+    for m in re.finditer(r'<a href="/npcs#npc-(\d+)"[\s\S]*?</a>', nr.text):
+        if ">Unbound One" in m.group(0):
+            npc_id = int(m.group(1))
+            break
+    assert npc_id is not None, "Unbound One link not found"
     client.post(f"/npcs/{npc_id}/update", data={"name": "Unbound One", "campaign_id": str(cid)}, follow_redirects=False)
 
     fr = client.get(f"/npcs/sidebar?campaign={cid}", headers=HX)
@@ -185,3 +190,39 @@ def test_confirm_dialog_and_toast_markup_in_base(client):
     assert "confirmDialog" in r.text
     assert "modal-overlay" in r.text
     assert "toast-region" in r.text
+
+
+def test_combat_page_uses_alpine_components(client):
+    register(client)
+    r = client.get("/combat")
+    assert r.status_code == 200
+    for marker in ("diceRoller", "initiativeTracker", "Combat Tools"):
+        assert marker in r.text, marker
+    assert "rollDice(" not in r.text  # legacy inline handlers gone
+    assert "addCombatant(" not in r.text
+
+
+def test_combat_roll_endpoint(client):
+    register(client)
+    r = client.post("/combat/roll", json={"dice": "d20", "count": 2})
+    assert r.status_code == 200
+    data = r.json()
+    assert data["total"] >= 2 and data["total"] <= 40
+    assert len(data["rolls"]) == 2
+
+    bad = client.post("/combat/roll", json={"dice": "d0", "count": 1})
+    assert bad.status_code == 400
+
+
+def test_combat_npcs_endpoint(client):
+    register(client)
+    client.post("/campaigns", data={"name": "Khorvaire"}, follow_redirects=False)
+    r = client.get("/campaigns")
+    import re
+    cid = int(re.search(r"/campaigns/panel/(\d+)", r.text).group(1))
+    client.post("/npcs", data={"name": "Warforged", "campaign_id": str(cid)}, follow_redirects=False)
+
+    r = client.get(f"/combat/npcs?campaign_id={cid}")
+    assert r.status_code == 200
+    data = r.json()
+    assert any(n["name"] == "Warforged" and n["hp"] >= 1 for n in data)
