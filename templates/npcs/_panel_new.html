@@ -1,0 +1,19 @@
+<article data-active-id="new">
+  <form hx-post="/npcs" hx-target="#npc-detail" hx-swap="innerHTML">
+    <header><h2>New NPC</h2></header>
+    <label>
+      NPC Name
+      <input type="text" name="name" required placeholder="Enter NPC name">
+    </label>
+    <label>
+      Campaign Link
+      <select name="campaign_id">
+        <option value="0">-- None --</option>
+        {% for c in campaigns %}
+        <option value="{{ c.id }}">{{ c.name }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <button type="submit">Create NPC</button>
+  </form>
+</article>

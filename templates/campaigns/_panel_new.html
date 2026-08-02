@@ -1,0 +1,26 @@
+<article data-active-id="new">
+  <form hx-post="/campaigns" hx-target="#campaign-detail" hx-swap="innerHTML">
+    <header><h2>New Campaign</h2></header>
+    <label>
+      Campaign Name
+      <input type="text" name="name" required placeholder="Enter campaign name">
+    </label>
+    <label>
+      Campaign World
+      <input type="text" name="world" placeholder="e.g. Faerûn, Eberron">
+    </label>
+    <label>
+      Description
+      <textarea name="description" rows="4" placeholder="Describe your campaign..."></textarea>
+    </label>
+    <label>
+      Plot Threads
+      <textarea name="plot_threads" rows="4" placeholder="One per line or comma-separated"></textarea>
+    </label>
+    <label>
+      Tags
+      <input type="text" name="tags" placeholder="e.g. fantasy, horror, homebrew">
+    </label>
+    <button type="submit">Create Campaign</button>
+  </form>
+</article>

@@ -74,8 +74,35 @@ def is_htmx(request: Request) -> bool:
 
 
 def flash(request: Request, message: str, type: str = "success"):
-    flashes = request.session.setdefault("_flashes", [])
-    flashes.append({"message": message, "type": type})
+    """Queue a flash message. HTMX requests carry it via HX-Trigger so the
+    toast renders without a full page load; normal requests use the session."""
+    if is_htmx(request):
+        if not hasattr(request.state, "_hx_flashes"):
+            request.state._hx_flashes = []
+        request.state._hx_flashes.append({"message": message, "type": type})
+    else:
+        flashes = request.session.setdefault("_flashes", [])
+        flashes.append({"message": message, "type": type})
+
+
+def respond(request: Request, template_name: str, ctx: dict, status_code: int = 200, triggers: list | None = None):
+    """Render a template.
+
+    - HTMX request: returns the bare fragment and an ``HX-Trigger`` header
+      carrying the queued toast (``dm:toast``) plus any named events.
+    - Normal request: renders the full page.
+    """
+    resp = templates.TemplateResponse(request, template_name, ctx, status_code=status_code)
+    if is_htmx(request):
+        header = {}
+        flashes = getattr(request.state, "_hx_flashes", [])
+        if flashes:
+            header["dm:toast"] = flashes[0]
+        for name in (triggers or []):
+            header[name] = True
+        if header:
+            resp.headers["HX-Trigger"] = json.dumps(header)
+    return resp
 
 
 def get_db():
@@ -560,10 +587,53 @@ def campaigns_list(request: Request):
     conn = get_db()
     campaigns = conn.execute("SELECT * FROM campaigns WHERE user_id = ? ORDER BY updated_at DESC", (user_id,)).fetchall()
     conn.close()
+    active = campaigns[0] if campaigns else None
     return templates.TemplateResponse(request, "campaigns.html", {
         "request": request, "campaigns": campaigns,
+        "active_campaign": active,
+        "active_id": active["id"] if active else None,
         "username": request.session.get("username")
     })
+
+
+@app.get("/campaigns/panel/{campaign_id}")
+def campaigns_panel(request: Request, campaign_id: int):
+    user_id = require_auth(request)
+    conn = get_db()
+    campaigns = conn.execute("SELECT * FROM campaigns WHERE user_id = ? ORDER BY updated_at DESC", (user_id,)).fetchall()
+    c = conn.execute("SELECT * FROM campaigns WHERE id=? AND user_id=?", (campaign_id, user_id)).fetchone()
+    conn.close()
+    if not c:
+        if is_htmx(request):
+            return respond(request, "campaigns/_deleted.html", {"request": request})
+        raise HTTPException(status_code=404)
+    if is_htmx(request):
+        return respond(request, "campaigns/_panel.html", {"request": request, "campaign": c})
+    return templates.TemplateResponse(request, "campaigns.html", {
+        "request": request, "campaigns": campaigns,
+        "active_campaign": c,
+        "active_id": c["id"],
+        "username": request.session.get("username")
+    })
+
+
+@app.get("/campaigns/new")
+def campaigns_new_panel(request: Request):
+    require_auth(request)
+    if is_htmx(request):
+        return respond(request, "campaigns/_panel_new.html", {"request": request})
+    return RedirectResponse(url="/campaigns", status_code=303)
+
+
+@app.get("/campaigns/sidebar")
+def campaigns_sidebar(request: Request):
+    user_id = require_auth(request)
+    conn = get_db()
+    campaigns = conn.execute("SELECT * FROM campaigns WHERE user_id = ? ORDER BY updated_at DESC", (user_id,)).fetchall()
+    conn.close()
+    if is_htmx(request):
+        return respond(request, "campaigns/_sidebar.html", {"request": request, "campaigns": campaigns, "active_id": None})
+    return RedirectResponse(url="/campaigns", status_code=303)
 
 
 @app.post("/campaigns")
@@ -577,13 +647,16 @@ def campaigns_create(
 ):
     user_id = require_auth(request)
     conn = get_db()
-    conn.execute(
+    cur = conn.execute(
         "INSERT INTO campaigns (user_id, name, world, description, plot_threads, tags) VALUES (?, ?, ?, ?, ?, ?)",
         (user_id, name, world, description, plot_threads, tags)
     )
     conn.commit()
+    c = conn.execute("SELECT * FROM campaigns WHERE id=?", (cur.lastrowid,)).fetchone()
     conn.close()
     flash(request, f'Campaign "{name}" created')
+    if is_htmx(request):
+        return respond(request, "campaigns/_panel.html", {"request": request, "campaign": c}, triggers=["refreshCampaigns"])
     return RedirectResponse(url="/campaigns", status_code=303)
 
 
@@ -604,8 +677,11 @@ def campaigns_update(
         (name, world, description, plot_threads, tags, campaign_id, user_id)
     )
     conn.commit()
+    c = conn.execute("SELECT * FROM campaigns WHERE id=? AND user_id=?", (campaign_id, user_id)).fetchone()
     conn.close()
     flash(request, f'Campaign "{name}" updated')
+    if is_htmx(request):
+        return respond(request, "campaigns/_panel.html", {"request": request, "campaign": c}, triggers=["refreshCampaigns"])
     return RedirectResponse(url="/campaigns", status_code=303)
 
 
@@ -617,13 +693,16 @@ def campaigns_clone(request: Request, campaign_id: int):
     if not c:
         conn.close()
         raise HTTPException(status_code=404)
-    conn.execute(
+    cur = conn.execute(
         "INSERT INTO campaigns (user_id, name, world, description, plot_threads, tags) VALUES (?, ?, ?, ?, ?, ?)",
         (user_id, f"{c['name']} (Copy)", c["world"], c["description"], c["plot_threads"], c["tags"])
     )
     conn.commit()
+    clone = conn.execute("SELECT * FROM campaigns WHERE id=?", (cur.lastrowid,)).fetchone()
     conn.close()
     flash(request, f'Campaign "{c["name"]}" cloned')
+    if is_htmx(request):
+        return respond(request, "campaigns/_panel.html", {"request": request, "campaign": clone}, triggers=["refreshCampaigns"])
     return RedirectResponse(url="/campaigns", status_code=303)
 
 
@@ -635,25 +714,117 @@ def campaigns_delete(request: Request, campaign_id: int):
     conn.commit()
     conn.close()
     flash(request, "Campaign deleted")
+    if is_htmx(request):
+        return respond(request, "campaigns/_deleted.html", {"request": request}, triggers=["refreshCampaigns"])
     return RedirectResponse(url="/campaigns", status_code=303)
 
 
 # ===================== NPCS =====================
 
-@app.get("/npcs")
-def npcs_list(request: Request):
-    user_id = require_auth(request)
+def npc_rows(user_id: int, campaign_id: int = None):
+    conn = get_db()
+    if campaign_id is not None:
+        npcs = conn.execute(
+            """SELECT npcs.*, campaigns.name as campaign_name FROM npcs
+            LEFT JOIN campaigns ON npcs.campaign_id = campaigns.id
+            WHERE npcs.user_id = ? AND npcs.campaign_id = ? ORDER BY npcs.updated_at DESC""", (user_id, campaign_id)
+        ).fetchall()
+    else:
+        npcs = conn.execute(
+            """SELECT npcs.*, campaigns.name as campaign_name FROM npcs
+            LEFT JOIN campaigns ON npcs.campaign_id = campaigns.id
+            WHERE npcs.user_id = ? ORDER BY npcs.updated_at DESC""", (user_id,)
+        ).fetchall()
+    campaigns = conn.execute("SELECT * FROM campaigns WHERE user_id = ? ORDER BY name", (user_id,)).fetchall()
+    conn.close()
+    return npcs, campaigns
+
+
+def npc_rows_unlinked(user_id: int):
     conn = get_db()
     npcs = conn.execute(
         """SELECT npcs.*, campaigns.name as campaign_name FROM npcs
         LEFT JOIN campaigns ON npcs.campaign_id = campaigns.id
-        WHERE npcs.user_id = ? ORDER BY npcs.updated_at DESC""", (user_id,)
+        WHERE npcs.user_id = ? AND npcs.campaign_id IS NULL ORDER BY npcs.updated_at DESC""", (user_id,)
     ).fetchall()
     campaigns = conn.execute("SELECT * FROM campaigns WHERE user_id = ? ORDER BY name", (user_id,)).fetchall()
     conn.close()
+    return npcs, campaigns
+
+
+@app.get("/npcs")
+def npcs_list(request: Request):
+    user_id = require_auth(request)
+    npcs, campaigns = npc_rows(user_id)
+    active = npcs[0] if npcs else None
     return templates.TemplateResponse(request, "npcs.html", {
         "request": request, "npcs": npcs, "campaigns": campaigns,
+        "active_npc": active,
+        "active_id": active["id"] if active else None,
+        "filter_campaign": "",
         "username": request.session.get("username")
+    })
+
+
+@app.get("/npcs/panel/{npc_id}")
+def npcs_panel(request: Request, npc_id: int):
+    user_id = require_auth(request)
+    conn = get_db()
+    npcs, campaigns = npc_rows(user_id)
+    n = conn.execute(
+        """SELECT npcs.*, campaigns.name as campaign_name FROM npcs
+        LEFT JOIN campaigns ON npcs.campaign_id = campaigns.id
+        WHERE npcs.id=? AND npcs.user_id=?""", (npc_id, user_id)
+    ).fetchone()
+    conn.close()
+    if not n:
+        if is_htmx(request):
+            return respond(request, "npcs/_deleted.html", {"request": request})
+        raise HTTPException(status_code=404)
+    if is_htmx(request):
+        return respond(request, "npcs/_panel.html", {"request": request, "npc": n, "campaigns": campaigns})
+    return templates.TemplateResponse(request, "npcs.html", {
+        "request": request, "npcs": npcs, "campaigns": campaigns,
+        "active_npc": n, "active_id": n["id"], "filter_campaign": "",
+        "username": request.session.get("username")
+    })
+
+
+@app.get("/npcs/new")
+def npcs_new_panel(request: Request):
+    user_id = require_auth(request)
+    _, campaigns = npc_rows(user_id)
+    if is_htmx(request):
+        return respond(request, "npcs/_panel_new.html", {"request": request, "campaigns": campaigns})
+    return RedirectResponse(url="/npcs", status_code=303)
+
+
+@app.get("/npcs/sidebar")
+def npcs_sidebar(request: Request, campaign: str = ""):
+    user_id = require_auth(request)
+    if campaign == "0":
+        npcs, campaigns = npc_rows_unlinked(user_id)
+    elif campaign.isdigit():
+        npcs, campaigns = npc_rows(user_id, int(campaign))
+    else:
+        npcs, campaigns = npc_rows(user_id)
+    if is_htmx(request):
+        return respond(request, "npcs/_sidebar.html", {
+            "request": request, "npcs": npcs, "campaigns": campaigns,
+            "active_id": None, "filter_campaign": campaign})
+    return RedirectResponse(url="/npcs", status_code=303)
+
+
+def npc_stats_json(request: Request):
+    return json.dumps({
+        "hp": request.form.get("stat_hp", 10),
+        "ac": request.form.get("stat_ac", 10),
+        "str": request.form.get("stat_str", 10),
+        "dex": request.form.get("stat_dex", 10),
+        "con": request.form.get("stat_con", 10),
+        "int": request.form.get("stat_int", 10),
+        "wis": request.form.get("stat_wis", 10),
+        "cha": request.form.get("stat_cha", 10),
     })
 
 
@@ -681,13 +852,21 @@ def npcs_create(
     })
     cid = campaign_id if campaign_id > 0 else None
     conn = get_db()
-    conn.execute(
+    cur = conn.execute(
         "INSERT INTO npcs (user_id, campaign_id, name, stats, description, backstory) VALUES (?, ?, ?, ?, ?, ?)",
         (user_id, cid, name, stats, description, backstory)
     )
     conn.commit()
+    n = conn.execute(
+        """SELECT npcs.*, campaigns.name as campaign_name FROM npcs
+        LEFT JOIN campaigns ON npcs.campaign_id = campaigns.id
+        WHERE npcs.id=?""", (cur.lastrowid,)
+    ).fetchone()
+    campaigns = conn.execute("SELECT * FROM campaigns WHERE user_id = ? ORDER BY name", (user_id,)).fetchall()
     conn.close()
     flash(request, f'NPC "{name}" created')
+    if is_htmx(request):
+        return respond(request, "npcs/_panel.html", {"request": request, "npc": n, "campaigns": campaigns}, triggers=["refreshNpcs"])
     return RedirectResponse(url="/npcs", status_code=303)
 
 
@@ -721,8 +900,16 @@ def npcs_update(
         (name, cid, stats, description, backstory, npc_id, user_id)
     )
     conn.commit()
+    n = conn.execute(
+        """SELECT npcs.*, campaigns.name as campaign_name FROM npcs
+        LEFT JOIN campaigns ON npcs.campaign_id = campaigns.id
+        WHERE npcs.id=?""", (npc_id,)
+    ).fetchone()
+    campaigns = conn.execute("SELECT * FROM campaigns WHERE user_id = ? ORDER BY name", (user_id,)).fetchall()
     conn.close()
     flash(request, f'NPC "{name}" updated')
+    if is_htmx(request):
+        return respond(request, "npcs/_panel.html", {"request": request, "npc": n, "campaigns": campaigns}, triggers=["refreshNpcs"])
     return RedirectResponse(url="/npcs", status_code=303)
 
 
@@ -734,6 +921,8 @@ def npcs_delete(request: Request, npc_id: int):
     conn.commit()
     conn.close()
     flash(request, "NPC deleted")
+    if is_htmx(request):
+        return respond(request, "npcs/_deleted.html", {"request": request}, triggers=["refreshNpcs"])
     return RedirectResponse(url="/npcs", status_code=303)
 
 
@@ -793,9 +982,7 @@ async def combat_roll(request: Request):
 
 # ===================== SESSIONS =====================
 
-@app.get("/sessions")
-def sessions_list(request: Request):
-    user_id = require_auth(request)
+def session_rows(user_id: int):
     conn = get_db()
     sessions = conn.execute(
         """SELECT sessions_tbl.*, campaigns.name as campaign_name FROM sessions_tbl
@@ -804,10 +991,26 @@ def sessions_list(request: Request):
     ).fetchall()
     campaigns = conn.execute("SELECT * FROM campaigns WHERE user_id = ? ORDER BY name", (user_id,)).fetchall()
     conn.close()
+    return sessions, campaigns
+
+
+@app.get("/sessions")
+def sessions_list(request: Request):
+    user_id = require_auth(request)
+    sessions, campaigns = session_rows(user_id)
     return templates.TemplateResponse(request, "sessions.html", {
         "request": request, "sessions": sessions, "campaigns": campaigns,
         "username": request.session.get("username")
     })
+
+
+@app.get("/sessions/list")
+def sessions_list_fragment(request: Request):
+    user_id = require_auth(request)
+    sessions, campaigns = session_rows(user_id)
+    if is_htmx(request):
+        return respond(request, "sessions/_list.html", {"request": request, "sessions": sessions, "campaigns": campaigns})
+    return RedirectResponse(url="/sessions", status_code=303)
 
 
 @app.post("/sessions")
@@ -829,6 +1032,9 @@ def sessions_create(
     conn.commit()
     conn.close()
     flash(request, f'Session "{title}" created')
+    if is_htmx(request):
+        sessions, campaigns = session_rows(user_id)
+        return respond(request, "sessions/_list.html", {"request": request, "sessions": sessions, "campaigns": campaigns}, triggers=["refreshSessions"])
     return RedirectResponse(url="/sessions", status_code=303)
 
 
@@ -852,8 +1058,16 @@ def sessions_update(
         (campaign_id, title, date, notes, session_id)
     )
     conn.commit()
+    s = conn.execute(
+        """SELECT sessions_tbl.*, campaigns.name as campaign_name FROM sessions_tbl
+        JOIN campaigns ON sessions_tbl.campaign_id = campaigns.id
+        WHERE sessions_tbl.id=?""", (session_id,)
+    ).fetchone()
+    campaigns = conn.execute("SELECT * FROM campaigns WHERE user_id = ? ORDER BY name", (user_id,)).fetchall()
     conn.close()
     flash(request, f'Session "{title}" updated')
+    if is_htmx(request):
+        return respond(request, "sessions/_card.html", {"request": request, "s": s, "campaigns": campaigns})
     return RedirectResponse(url="/sessions", status_code=303)
 
 
@@ -868,6 +1082,9 @@ def sessions_delete(request: Request, session_id: int):
     conn.commit()
     conn.close()
     flash(request, "Session deleted")
+    if is_htmx(request):
+        sessions, campaigns = session_rows(user_id)
+        return respond(request, "sessions/_list.html", {"request": request, "sessions": sessions, "campaigns": campaigns}, triggers=["refreshSessions"])
     return RedirectResponse(url="/sessions", status_code=303)
 
 
@@ -1085,9 +1302,7 @@ def validate_image_size(contents: bytes) -> tuple[int, int] | None:
         return None
 
 
-@app.get("/maps")
-def maps_list(request: Request, campaign_id: int = None):
-    user_id = require_auth(request)
+def maps_context(user_id: int, campaign_id: int = None):
     conn = get_db()
     campaigns = conn.execute("SELECT * FROM campaigns WHERE user_id = ? ORDER BY name", (user_id,)).fetchall()
     maps = []
@@ -1097,6 +1312,18 @@ def maps_list(request: Request, campaign_id: int = None):
             (campaign_id, user_id)
         ).fetchall()
     conn.close()
+    return campaigns, maps
+
+
+@app.get("/maps")
+def maps_list(request: Request, campaign_id: int = None):
+    user_id = require_auth(request)
+    campaigns, maps = maps_context(user_id, campaign_id)
+    if is_htmx(request):
+        return respond(request, "maps/_content.html", {
+            "request": request, "campaigns": campaigns, "maps": maps,
+            "selected_campaign_id": campaign_id,
+        })
     return templates.TemplateResponse(request, "maps_list.html", {
         "request": request, "campaigns": campaigns, "maps": maps,
         "selected_campaign_id": campaign_id,
@@ -1117,6 +1344,10 @@ def maps_create(
     ext = os.path.splitext(file.filename or "image.png")[1].lower()
     if ext not in (".png", ".jpg", ".jpeg", ".gif", ".webp"):
         flash(request, "Invalid file type. Allowed: PNG, JPG, GIF, WebP", "error")
+        if is_htmx(request):
+            campaigns, maps = maps_context(user_id, campaign_id)
+            return respond(request, "maps/_content.html", {
+                "request": request, "campaigns": campaigns, "maps": maps, "selected_campaign_id": campaign_id})
         return RedirectResponse(url="/maps", status_code=303)
 
     contents = file.file.read()
@@ -1124,6 +1355,10 @@ def maps_create(
     dims = validate_image_size(contents)
     if dims is None:
         flash(request, f"Image too large. Max {MAX_IMAGE_DIM}x{MAX_IMAGE_DIM}px", "error")
+        if is_htmx(request):
+            campaigns, maps = maps_context(user_id, campaign_id)
+            return respond(request, "maps/_content.html", {
+                "request": request, "campaigns": campaigns, "maps": maps, "selected_campaign_id": campaign_id})
         return RedirectResponse(url="/maps", status_code=303)
     w, h = dims
 
@@ -1137,6 +1372,10 @@ def maps_create(
     if not camp:
         conn.close()
         flash(request, "Campaign not found", "error")
+        if is_htmx(request):
+            campaigns, maps = maps_context(user_id, campaign_id)
+            return respond(request, "maps/_content.html", {
+                "request": request, "campaigns": campaigns, "maps": maps, "selected_campaign_id": campaign_id})
         return RedirectResponse(url="/maps", status_code=303)
 
     conn.execute(
@@ -1146,6 +1385,10 @@ def maps_create(
     conn.commit()
     conn.close()
     flash(request, f'Map "{name}" created')
+    if is_htmx(request):
+        campaigns, maps = maps_context(user_id, campaign_id)
+        return respond(request, "maps/_content.html", {
+            "request": request, "campaigns": campaigns, "maps": maps, "selected_campaign_id": campaign_id})
     return RedirectResponse(url="/maps", status_code=303)
 
 
@@ -1211,8 +1454,11 @@ def maps_update(request: Request, map_id: int, name: str = Form(...), grid_size:
         raise HTTPException(status_code=404)
     conn.execute("UPDATE maps SET name=?, grid_size=?, updated_at=datetime('now') WHERE id=?", (name, grid_size, map_id))
     conn.commit()
+    m = conn.execute("SELECT * FROM maps WHERE id=?", (map_id,)).fetchone()
     conn.close()
     flash(request, f'Map "{name}" updated')
+    if is_htmx(request):
+        return respond(request, "maps/_card.html", {"request": request, "m": m})
     return RedirectResponse(url=f"/maps/{map_id}", status_code=303)
 
 
@@ -1228,6 +1474,7 @@ def maps_delete(request: Request, map_id: int):
         conn.close()
         raise HTTPException(status_code=404)
     image_path = m["image_path"]
+    campaign_id = m["campaign_id"]
     conn.execute("DELETE FROM maps WHERE id=?", (map_id,))
     conn.commit()
     conn.close()
@@ -1237,6 +1484,10 @@ def maps_delete(request: Request, map_id: int):
         except OSError:
             pass
     flash(request, "Map deleted")
+    if is_htmx(request):
+        campaigns, maps = maps_context(user_id, campaign_id)
+        return respond(request, "maps/_content.html", {
+            "request": request, "campaigns": campaigns, "maps": maps, "selected_campaign_id": campaign_id})
     return RedirectResponse(url="/maps", status_code=303)
 
 

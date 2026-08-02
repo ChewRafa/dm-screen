@@ -1,0 +1,31 @@
+<aside id="npc-sidebar" hx-trigger="refreshNpcs from:body" hx-get="/npcs/sidebar" hx-swap="outerHTML">
+  <button class="secondary" hx-get="/npcs/new" hx-target="#npc-detail" hx-push-url="/npcs#new">+ New NPC</button>
+  <details>
+    <summary>Filter by Campaign</summary>
+    <select name="campaign" hx-get="/npcs/sidebar" hx-target="#npc-sidebar" hx-swap="outerHTML">
+      <option value="" {% if not filter_campaign %}selected{% endif %}>All Campaigns</option>
+      <option value="0" {% if filter_campaign == '0' %}selected{% endif %}>Unlinked</option>
+      {% for c in campaigns %}
+      <option value="{{ c.id }}" {% if filter_campaign == c.id|string %}selected{% endif %}>{{ c.name }}</option>
+      {% endfor %}
+    </select>
+  </details>
+  {% if npcs %}
+  <nav>
+    <ul>
+      {% for n in npcs %}
+      <li>
+        <a href="/npcs#npc-{{ n.id }}"
+           data-id="{{ n.id }}"
+           class="{% if active_id and n.id == active_id %}active{% endif %}"
+           hx-get="/npcs/panel/{{ n.id }}"
+           hx-target="#npc-detail"
+           hx-push-url="/npcs#npc-{{ n.id }}">{{ n.name }}{% if n.campaign_name %} <small>({{ n.campaign_name }})</small>{% endif %}</a>
+      </li>
+      {% endfor %}
+    </ul>
+  </nav>
+  {% else %}
+  <p class="muted"><small>No NPCs here yet.</small></p>
+  {% endif %}
+</aside>

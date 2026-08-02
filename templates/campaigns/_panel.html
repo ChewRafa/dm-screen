@@ -1,0 +1,36 @@
+<article data-active-id="{{ campaign.id }}">
+  <form hx-post="/campaigns/{{ campaign.id }}/update" hx-target="#campaign-detail" hx-swap="innerHTML">
+    <header>
+      <hgroup>
+        <h2>{{ campaign.name }}</h2>
+        <small>Last updated: {{ campaign.updated_at }}</small>
+      </hgroup>
+    </header>
+    <label>
+      Campaign Name
+      <input type="text" name="name" value="{{ campaign.name }}" required>
+    </label>
+    <label>
+      Campaign World
+      <input type="text" name="world" value="{{ campaign.world }}" placeholder="e.g. Faerûn, Eberron">
+    </label>
+    <label>
+      Description
+      <textarea name="description" rows="4">{{ campaign.description }}</textarea>
+    </label>
+    <label>
+      Plot Threads
+      <textarea name="plot_threads" rows="4" placeholder="One per line or comma-separated">{{ campaign.plot_threads }}</textarea>
+    </label>
+    <label>
+      Tags
+      <input type="text" name="tags" value="{{ campaign.tags }}" placeholder="e.g. fantasy, horror, homebrew">
+    </label>
+    <footer class="grid">
+      <button type="submit">Save Changes</button>
+      <button type="button" class="secondary" hx-post="/campaigns/{{ campaign.id }}/clone" hx-target="#campaign-detail" hx-swap="innerHTML" hx-confirm="Clone this campaign?">Clone</button>
+      <button type="button" class="contrast" onclick="dispatchConfirm('campaign-delete-form-{{ campaign.id }}', 'Delete campaign', 'Delete &quot;{{ campaign.name }}&quot;? Sessions and maps are removed; NPCs stay.')">Delete</button>
+    </footer>
+  </form>
+  <form id="campaign-delete-form-{{ campaign.id }}" hx-post="/campaigns/{{ campaign.id }}/delete" hx-target="#campaign-detail" hx-swap="innerHTML" style="display:none"></form>
+</article>

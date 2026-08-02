@@ -1,99 +1,44 @@
 {% extends "base.html" %}
 {% block title %}Sessions{% endblock %}
 {% block content %}
-<h1>Session Schedule</h1>
-
-<div class="grid">
-  <div>
-    <article>
-      <header><h2>Plan a Session</h2></header>
-      <form method="post" action="/sessions">
-        <label>
-          Campaign
-          <select name="campaign_id" required>
-            <option value="">Select campaign...</option>
-            {% for c in campaigns %}
-            <option value="{{ c.id }}">{{ c.name }}</option>
-            {% endfor %}
-          </select>
-        </label>
-        <label>
-          Session Title
-          <input type="text" name="title" required placeholder="e.g. Session 1: The Lost Mine">
-        </label>
-        <label>
-          Date
-          <input type="date" name="date">
-        </label>
-        <label>
-          Notes / Agenda
-          <textarea name="notes" rows="4" placeholder="Session agenda, notes, reminders..."></textarea>
-        </label>
-        <button type="submit">Add Session</button>
-      </form>
-    </article>
-  </div>
-
-  <div>
-    <article>
-      <header><h2>Upcoming & Past Sessions</h2></header>
-      {% if sessions %}
-      <div id="session-list">
-        {% for s in sessions %}
-        <details>
-          <summary>
-            <strong>{{ s.title }}</strong>
-            <small>{{ s.campaign_name }} — {{ s.date or 'No date set' }}</small>
-          </summary>
-          <div>
-            <form method="post" action="/sessions/{{ s.id }}/update" style="margin-bottom:0.5rem">
-              <div class="grid">
-                <label>
-                  Campaign
-                  <select name="campaign_id" required>
-                    {% for c in campaigns %}
-                    <option value="{{ c.id }}" {% if c.id == s.campaign_id %}selected{% endif %}>{{ c.name }}</option>
-                    {% endfor %}
-                  </select>
-                </label>
-                <label>
-                  Title
-                  <input type="text" name="title" value="{{ s.title }}" required>
-                </label>
-                <label>
-                  Date
-                  <input type="date" name="date" value="{{ s.date }}">
-                </label>
-              </div>
-              <label>
-                Notes
-                <textarea name="notes" rows="3">{{ s.notes }}</textarea>
-              </label>
-              <div class="grid">
-                <button type="submit">Save Changes</button>
-                <button type="button" class="contrast outline" onclick="deleteSession({{ s.id }})">Delete</button>
-              </div>
-            </form>
-          </div>
-        </details>
-        {% endfor %}
-      </div>
-      {% else %}
-      <p>No sessions planned yet. Add one to get started!</p>
-      {% endif %}
-    </article>
-  </div>
+<div class="page-head">
+  <h1>Sessions</h1>
+  <p class="muted">Log the story as it happens.</p>
 </div>
+<section id="session-list" hx-trigger="refreshSessions from:body" hx-get="/sessions/list" hx-swap="innerHTML">
+  {% for s in sessions %}
+    {% include "sessions/_card.html" %}
+  {% else %}
+    <p class="muted">No sessions yet. Create one below.</p>
+  {% endfor %}
+</section>
 
-<form id="delete-session-form" method="post" style="display:none"></form>
-
-<script>
-function deleteSession(id) {
-  if (confirm('Delete this session?')) {
-    const form = document.getElementById('delete-session-form');
-    form.action = '/sessions/' + id + '/delete';
-    form.submit();
-  }
-}
-</script>
+<article>
+  <form hx-post="/sessions" hx-target="#session-list" hx-swap="innerHTML">
+    <header><h3>New Session</h3></header>
+    <div class="grid">
+      <label>
+        Title
+        <input type="text" name="title" required placeholder="e.g. The Vault of Whispers">
+      </label>
+      <label>
+        Campaign
+        <select name="campaign_id" required>
+          {% for c in campaigns %}
+          <option value="{{ c.id }}">{{ c.name }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>
+        Date
+        <input type="date" name="date">
+      </label>
+    </div>
+    <label>
+      Notes
+      <textarea name="notes" rows="3" placeholder="Session summary..."></textarea>
+    </label>
+    <button type="submit">Add Session</button>
+  </form>
+</article>
 {% endblock %}

@@ -1,0 +1,7 @@
+<div id="session-list">
+  {% for s in sessions %}
+    {% include "sessions/_card.html" %}
+  {% else %}
+    <p class="muted">No sessions yet. Create one below.</p>
+  {% endfor %}
+</div>

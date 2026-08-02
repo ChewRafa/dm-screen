@@ -124,6 +124,132 @@ document.addEventListener('DOMContentLoaded', function () {
   });
 });
 
+// ==================== CONFIRM DIALOG (Alpine) ====================
+
+window.confirmDialog = function () {
+  return {
+    show: false,
+    title: 'Are you sure?',
+    message: '',
+    confirmLabel: 'Confirm',
+    _action: null,
+    ask(detail) {
+      this.title = (detail && detail.title) || 'Are you sure?';
+      this.message = (detail && detail.message) || 'This cannot be undone.';
+      this.confirmLabel = (detail && detail.confirmLabel) || (detail && detail.danger ? 'Delete' : 'Confirm');
+      this._action = (detail && detail.action) || null;
+      this.show = true;
+    },
+    ok() {
+      const fn = this._action;
+      this.show = false;
+      this._action = null;
+      if (typeof fn === 'function') fn();
+    },
+  };
+};
+
+// Helpers callable from server-rendered (possibly HTMX-swapped) markup.
+window.dispatchConfirm = function (formId, title, message) {
+  document.dispatchEvent(new CustomEvent('dm-confirm', {
+    detail: {
+      title: title || 'Are you sure?',
+      message: message || 'This cannot be undone.',
+      danger: true,
+      action: function () {
+        const f = document.getElementById(formId);
+        if (f) f.requestSubmit();
+      },
+    },
+  }));
+};
+
+window.escapeAttr = function (s) {
+  return String(s == null ? '' : s)
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;');
+};
+
+// ==================== MAP EDIT MODAL (Alpine) ====================
+
+window.mapEdit = function () {
+  return {
+    open: false,
+    form: { id: null, name: '', grid_size: 50 },
+    open(detail) {
+      this.form = {
+        id: detail.id,
+        name: detail.name || '',
+        grid_size: detail.grid_size || 50,
+      };
+      this.open = true;
+    },
+    submit() {
+      if (!this.form.id) return;
+      const url = '/maps/' + this.form.id + '/update';
+      if (window.htmx) {
+        htmx.ajax('POST', url, {
+          target: '#map-card-' + this.form.id,
+          values: { name: this.form.name, grid_size: this.form.grid_size },
+          swap: 'outerHTML',
+        });
+      } else {
+        const f = document.createElement('form');
+        f.method = 'post';
+        f.action = url;
+        f.innerHTML =
+          '<input name="name" value="' + window.escapeAttr(this.form.name) + '">' +
+          '<input name="grid_size" value="' + Number(this.form.grid_size) + '">';
+        document.body.appendChild(f);
+        f.submit();
+      }
+      this.open = false;
+    },
+  };
+};
+
+// ==================== HTMX GLOBAL WIRING ====================
+
+function activeIdFrom(el) {
+  if (!el) return null;
+  const direct = el.getAttribute && el.getAttribute('data-active-id');
+  if (direct) return direct;
+  const child = el.querySelector && el.querySelector('[data-active-id]');
+  return child ? child.getAttribute('data-active-id') : null;
+}
+
+function markActiveLink(aside, id) {
+  if (!aside || id == null) return;
+  aside.querySelectorAll('nav a[data-id]').forEach(function (a) {
+    a.classList.toggle('active', a.getAttribute('data-id') === String(id));
+  });
+}
+
+function syncActiveSidebar(swappedEl) {
+  if (!swappedEl || !swappedEl.id) return;
+  if (swappedEl.id === 'campaign-detail' || swappedEl.id === 'npc-detail') {
+    const container = swappedEl.closest('.with-sidebar');
+    if (container) markActiveLink(container.querySelector('aside'), activeIdFrom(swappedEl));
+  } else if (swappedEl.id === 'campaign-sidebar') {
+    markActiveLink(swappedEl, activeIdFrom(document.getElementById('campaign-detail')));
+  } else if (swappedEl.id === 'npc-sidebar') {
+    markActiveLink(swappedEl, activeIdFrom(document.getElementById('npc-detail')));
+  }
+}
+
+document.addEventListener('htmx:afterSwap', function (e) {
+  const t = e.target;
+  if (!t) return;
+  if (window.Alpine) Alpine.initTree(t);
+  syncActiveSidebar(t);
+});
+
+document.addEventListener('htmx:responseError', function (e) {
+  const status = (e.detail && e.detail.xhr && e.detail.xhr.status) || 'error';
+  window.pushToast('Request failed (' + status + '). Try again.', 'error');
+});
+
 function clearHistory() {
   rollHistory = [];
   renderHistory();

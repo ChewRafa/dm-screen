@@ -1,0 +1,23 @@
+<aside id="campaign-sidebar" hx-trigger="refreshCampaigns from:body" hx-get="/campaigns/sidebar" hx-swap="outerHTML">
+  <button class="secondary" hx-get="/campaigns/new" hx-target="#campaign-detail" hx-push-url="/campaigns#new">
+    + New Campaign
+  </button>
+  {% if campaigns %}
+  <nav>
+    <ul>
+      {% for c in campaigns %}
+      <li>
+        <a href="/campaigns#campaign-{{ c.id }}"
+           data-id="{{ c.id }}"
+           class="{% if active_id and c.id == active_id %}active{% endif %}"
+           hx-get="/campaigns/panel/{{ c.id }}"
+           hx-target="#campaign-detail"
+           hx-push-url="/campaigns#campaign-{{ c.id }}">{{ c.name }}</a>
+      </li>
+      {% endfor %}
+    </ul>
+  </nav>
+  {% else %}
+  <p class="muted"><small>No campaigns yet.</small></p>
+  {% endif %}
+</aside>

@@ -1,83 +1,28 @@
 {% extends "base.html" %}
-{% block title %}Maps{% endblock %}
+{% block title %}Battle Maps{% endblock %}
 {% block content %}
-<h1>Battle Maps</h1>
-
-<article>
-  <header><strong>Select Campaign</strong></header>
-  <form method="get" action="/maps" id="campaign-form">
-    <select name="campaign_id" onchange="this.form.submit()">
-      <option value="">-- Choose a campaign --</option>
-      {% for c in campaigns %}
-      <option value="{{ c.id }}" {% if selected_campaign_id == c.id %}selected{% endif %}>{{ c.name }}</option>
-      {% endfor %}
-    </select>
-  </form>
-</article>
-
-{% if selected_campaign_id %}
-<article>
-  <header><strong>Create Map</strong></header>
-  <form method="post" action="/maps" enctype="multipart/form-data">
-    <input type="hidden" name="campaign_id" value="{{ selected_campaign_id }}">
-    <div class="grid">
+<div class="page-head">
+  <h1>Battle Maps</h1>
+  <p class="muted">Upload maps and run them on the virtual tabletop.</p>
+</div>
+<div x-data="mapEdit()">
+  {% include "maps/_content.html" %}
+  <div class="modal-overlay" x-show="open" x-cloak @keydown.escape="open = false" @click.self="open = false" role="dialog" aria-modal="true" aria-labelledby="map-edit-title">
+    <div class="modal-content" x-transition>
+      <h3 id="map-edit-title">Edit Map</h3>
       <label>
         Map Name
-        <input type="text" name="name" placeholder="Dungeon of the Dead" required>
+        <input type="text" x-model="form.name">
       </label>
       <label>
         Grid Size (px)
-        <input type="number" name="grid_size" value="50" min="10" max="200">
+        <input type="number" x-model.number="form.grid_size" min="10" max="200">
       </label>
+      <div class="modal-actions">
+        <button type="button" class="secondary" @click="open = false">Cancel</button>
+        <button type="button" class="contrast" @click="submit()">Save</button>
+      </div>
     </div>
-    <label>
-      Map Image (max 3000x3000px)
-      <input type="file" name="file" accept="image/png,image/jpeg,image/gif,image/webp" required>
-    </label>
-    <button type="submit">Upload Map</button>
-  </form>
-</article>
-
-{% if maps %}
-<h2>Maps</h2>
-<div class="grid">
-  {% for m in maps %}
-  <article style="text-align:center;">
-    <header><strong>{{ m.name }}</strong></header>
-    {% if m.image_path %}
-    <img src="/{{ m.image_path }}" alt="{{ m.name }}" style="max-width:100%;max-height:180px;object-fit:cover;border-radius:var(--pico-border-radius);">
-    {% endif %}
-    <p><small>{{ m.width }}×{{ m.height }} · Grid: {{ m.grid_size }}px</small></p>
-    <footer style="display:flex;gap:0.5rem;justify-content:center;">
-      <a href="/maps/{{ m.id }}" role="button" class="primary">Open</a>
-      <button type="button" class="secondary outline" data-map-id="{{ m.id }}" data-map-name="{{ m.name|e }}" data-map-grid="{{ m.grid_size }}" onclick="editMap(this.dataset.mapId, this.dataset.mapName, this.dataset.mapGrid)">Edit</button>
-      <form method="post" action="/maps/{{ m.id }}/delete" style="display:inline;" onsubmit="return confirm('Delete this map?')">
-        <button type="submit" class="contrast outline">Delete</button>
-      </form>
-    </footer>
-  </article>
-  {% endfor %}
+  </div>
 </div>
-{% else %}
-<p><em>No maps for this campaign yet.</em></p>
-{% endif %}
-{% endif %}
-
-<script>
-function editMap(id, name, gridSize) {
-  const newName = prompt('Map name:', name);
-  if (!newName) return;
-  const newGrid = prompt('Grid size (px):', gridSize);
-  if (!newGrid) return;
-  const form = document.createElement('form');
-  form.method = 'post';
-  form.action = `/maps/${id}/update`;
-  form.innerHTML = `
-    <input name="name" value="${newName}">
-    <input name="grid_size" value="${newGrid}">
-  `;
-  document.body.appendChild(form);
-  form.submit();
-}
-</script>
 {% endblock %}

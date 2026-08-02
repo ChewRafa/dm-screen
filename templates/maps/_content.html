@@ -1,0 +1,45 @@
+<div id="maps-content">
+  <form hx-post="/maps" hx-target="#maps-content" hx-swap="outerHTML" enctype="multipart/form-data">
+    <div class="grid">
+      <label>
+        Map Name
+        <input type="text" name="name" required placeholder="e.g. Cragmaw Hideout">
+      </label>
+      <label>
+        Campaign
+        <select name="campaign_id">
+          {% for c in campaigns %}
+          <option value="{{ c.id }}" {% if selected_campaign_id == c.id %}selected{% endif %}>{{ c.name }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>
+        Grid Size (px)
+        <input type="number" name="grid_size" value="50" min="10" max="200">
+      </label>
+      <label>
+        Image
+        <input type="file" name="file" accept="image/*" required>
+      </label>
+    </div>
+    <button type="submit">Upload Map</button>
+  </form>
+
+  <details>
+    <summary>Filter by Campaign</summary>
+    <div class="campaign-filter">
+      <a role="button" class="outline" href="?campaign_id=">All</a>
+      {% for c in campaigns %}
+      <a role="button" class="outline {% if selected_campaign_id == c.id %}active{% endif %}" href="?campaign_id={{ c.id }}">{{ c.name }}</a>
+      {% endfor %}
+    </div>
+  </details>
+
+  <div class="map-grid">
+    {% for m in maps %}
+      {% include "maps/_card.html" %}
+    {% else %}
+      <p class="muted">No maps yet. Upload one above.</p>
+    {% endfor %}
+  </div>
+</div>

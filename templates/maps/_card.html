@@ -1,0 +1,15 @@
+<article class="map-card" id="map-card-{{ m.id }}">
+  <a href="/maps/{{ m.id }}">
+    <img src="/{{ m.image_path }}" alt="{{ m.name }}" loading="lazy">
+  </a>
+  <footer>
+    <strong>{{ m.name }}</strong>
+    <small class="muted">{{ m.width }}×{{ m.height }} &middot; Grid {{ m.grid_size }}px</small>
+    <div class="row">
+      <a class="secondary" href="/maps/{{ m.id }}/vtt">Open VTT</a>
+      <button type="button" class="secondary outline" @click="open({id: {{ m.id }}, name: {{ m.name | tojson }}, grid_size: {{ m.grid_size }}})">Edit</button>
+      <button type="button" class="contrast outline" onclick="dispatchConfirm('map-delete-form-{{ m.id }}', 'Delete Map', 'Delete &quot;{{ m.name }}&quot;?')">Delete</button>
+    </div>
+  </footer>
+  <form id="map-delete-form-{{ m.id }}" hx-post="/maps/{{ m.id }}/delete" hx-target="#maps-content" hx-swap="outerHTML" style="display:none"></form>
+</article>

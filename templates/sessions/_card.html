@@ -1,0 +1,37 @@
+<article class="session-card" id="session-{{ s.id }}">
+  <form hx-post="/sessions/{{ s.id }}/update" hx-target="#session-{{ s.id }}" hx-swap="outerHTML">
+    <header>
+      <hgroup>
+        <h3>{{ s.title }}</h3>
+        <small>{{ s.date or 'No date set' }} &middot; {{ s.campaign_name }}</small>
+      </hgroup>
+    </header>
+    <div class="grid">
+      <label>
+        Title
+        <input type="text" name="title" value="{{ s.title }}" required>
+      </label>
+      <label>
+        Campaign
+        <select name="campaign_id">
+          {% for c in campaigns %}
+          <option value="{{ c.id }}" {% if s.campaign_id == c.id %}selected{% endif %}>{{ c.name }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>
+        Date
+        <input type="date" name="date" value="{{ s.date }}">
+      </label>
+    </div>
+    <label>
+      Notes
+      <textarea name="notes" rows="4">{{ s.notes }}</textarea>
+    </label>
+    <footer class="grid">
+      <button type="submit">Save</button>
+      <button type="button" class="contrast" onclick="dispatchConfirm('session-delete-form-{{ s.id }}', 'Delete Session', 'Delete &quot;{{ s.title }}&quot;?')">Delete</button>
+    </footer>
+  </form>
+  <form id="session-delete-form-{{ s.id }}" hx-post="/sessions/{{ s.id }}/delete" hx-target="#session-list" hx-swap="innerHTML" style="display:none"></form>
+</article>

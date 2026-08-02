@@ -1,0 +1,52 @@
+{% set s = npc.stats | default('{}') | from_json %}
+<article data-active-id="{{ npc.id }}">
+  <form hx-post="/npcs/{{ npc.id }}/update" hx-target="#npc-detail" hx-swap="innerHTML">
+    <header>
+      <hgroup>
+        <h2>{{ npc.name }}</h2>
+        <small>Last updated: {{ npc.updated_at }}</small>
+      </hgroup>
+    </header>
+    <div class="grid">
+      <label>
+        NPC Name
+        <input type="text" name="name" value="{{ npc.name }}" required>
+      </label>
+      <label>
+        Campaign Link
+        <select name="campaign_id">
+          <option value="0">-- None --</option>
+          {% for c in campaigns %}
+          <option value="{{ c.id }}" {% if npc.campaign_id == c.id %}selected{% endif %}>{{ c.name }}</option>
+          {% endfor %}
+        </select>
+      </label>
+    </div>
+    <fieldset>
+      <legend>Stats</legend>
+      <div class="grid stat-grid">
+        <label>HP <input type="number" name="stat_hp" value="{{ s.get('hp', 10) }}" min="1" max="999"></label>
+        <label>AC <input type="number" name="stat_ac" value="{{ s.get('ac', 10) }}" min="1" max="99"></label>
+        <label>STR <input type="number" name="stat_str" value="{{ s.get('str', 10) }}" min="1" max="30"></label>
+        <label>DEX <input type="number" name="stat_dex" value="{{ s.get('dex', 10) }}" min="1" max="30"></label>
+        <label>CON <input type="number" name="stat_con" value="{{ s.get('con', 10) }}" min="1" max="30"></label>
+        <label>INT <input type="number" name="stat_int" value="{{ s.get('int', 10) }}" min="1" max="30"></label>
+        <label>WIS <input type="number" name="stat_wis" value="{{ s.get('wis', 10) }}" min="1" max="30"></label>
+        <label>CHA <input type="number" name="stat_cha" value="{{ s.get('cha', 10) }}" min="1" max="30"></label>
+      </div>
+    </fieldset>
+    <label>
+      Description
+      <textarea name="description" rows="3">{{ npc.description }}</textarea>
+    </label>
+    <label>
+      Backstory
+      <textarea name="backstory" rows="4">{{ npc.backstory }}</textarea>
+    </label>
+    <footer class="grid">
+      <button type="submit">Save Changes</button>
+      <button type="button" class="contrast" onclick="dispatchConfirm('npc-delete-form-{{ npc.id }}', 'Delete NPC', 'Delete &quot;{{ npc.name }}&quot;?')">Delete</button>
+    </footer>
+  </form>
+  <form id="npc-delete-form-{{ npc.id }}" hx-post="/npcs/{{ npc.id }}/delete" hx-target="#npc-detail" hx-swap="innerHTML" style="display:none"></form>
+</article>

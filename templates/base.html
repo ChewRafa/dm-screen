@@ -165,6 +165,19 @@
 
 <div id="toast-region" class="toast-region" x-data="toastState()"></div>
 
+<div x-data="confirmDialog()" @dm-confirm.window="ask($event.detail)">
+  <div class="modal-overlay" x-show="show" x-cloak @keydown.escape="show = false" @click.self="show = false" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+    <div class="modal-content" x-transition>
+      <h3 id="confirm-title" x-text="title"></h3>
+      <p class="muted" x-text="message"></p>
+      <div class="modal-actions">
+        <button type="button" class="secondary" @click="show = false">Cancel</button>
+        <button type="button" class="contrast" @click="ok()" x-text="confirmLabel"></button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <script src="https://unpkg.com/htmx.org@1.9.12" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js" defer></script>
 <script src="/static/app.js?v=4"></script>
