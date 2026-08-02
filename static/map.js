@@ -15,6 +15,19 @@ function isReadOnly() {
   return document.body.dataset.readOnly === 'true';
 }
 
+function cssVar(name) {
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || null;
+}
+
+function hexToRgba(hex, alpha) {
+  const h = (hex || '').replace('#', '');
+  if (h.length !== 6) return null;
+  const r = parseInt(h.substring(0, 2), 16);
+  const g = parseInt(h.substring(2, 4), 16);
+  const b = parseInt(h.substring(4, 6), 16);
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
+
 function initMap() {
   const img = document.getElementById('map-image');
   mapState.id = parseInt(img.dataset.mapId);
@@ -59,7 +72,7 @@ function drawGrid() {
 
   const ctx = canvas.getContext('2d');
   ctx.clearRect(0, 0, canvas.width, canvas.height);
-  ctx.strokeStyle = 'rgba(128,128,128,0.35)';
+  ctx.strokeStyle = cssVar('--c-grid') || 'rgba(128,128,128,0.35)';
   ctx.lineWidth = 1;
 
   const scaledGs = gs * scale;
@@ -114,9 +127,9 @@ function renderAllTokens() {
     } else {
       list.innerHTML = tokens.map(t => `
         <div class="token-list-item ${selectedTokenIds.has(t.id) ? 'selected' : ''}" data-token-id="${t.id}">
-          <span class="token-dot" style="background:${t.color};width:12px;height:12px;display:inline-block;border-radius:50%;"></span>
+          <span class="token-dot" style="background:${t.color};"></span>
           <span>${escHtml(t.label || t.npc_name || 'Unnamed')}</span>
-          <button class="secondary outline" style="padding:0.1rem 0.3rem;margin-left:auto;" data-token-id="${t.id}">✕</button>
+          <button type="button" class="token-list-remove" data-token-id="${t.id}" title="Remove token">✕</button>
         </div>
       `).join('');
     }
@@ -173,7 +186,8 @@ function renderToken(t) {
 
   if (selectedTokenIds.has(t.id)) {
     el.style.outline = '3px solid #fff';
-    el.style.boxShadow = '0 0 0 5px rgba(51,136,255,0.6)';
+    const glow = hexToRgba(cssVar('--c-gold') || '#c9a24b', 0.55) || 'rgba(51,136,255,0.6)';
+    el.style.boxShadow = `0 0 0 5px ${glow}`;
   }
 
   if (!isReadOnly()) {
@@ -466,34 +480,50 @@ function editToken(id) {
   document.getElementById('token-edit-modal').dataset.tokenId = id;
 }
 
-document.getElementById('token-edit-save').addEventListener('click', function () {
-  const id = parseInt(document.getElementById('token-edit-modal').dataset.tokenId);
-  const token = tokens.find(t => t.id === id);
-  if (!token) return;
-  const data = {
-    label: document.getElementById('edit-token-label').value.trim() || 'Token',
-    color: document.getElementById('edit-token-color').value,
-    shape: document.getElementById('edit-token-shape').value,
-    size: parseInt(document.getElementById('edit-token-size').value),
-    grid_x: parseInt(document.getElementById('edit-token-gx').value) || 0,
-    grid_y: parseInt(document.getElementById('edit-token-gy').value) || 0,
-  };
-  fetch(`/maps/${mapState.id}/tokens/${id}/update`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(data),
-  })
-    .then(r => r.json())
-    .then(updated => {
-      Object.assign(token, updated);
-      renderAllTokens();
-      document.getElementById('token-edit-modal').style.display = 'none';
-    });
-});
+const tokenEditSave = document.getElementById('token-edit-save');
+if (tokenEditSave) {
+  tokenEditSave.addEventListener('click', function () {
+    const id = parseInt(document.getElementById('token-edit-modal').dataset.tokenId);
+    const token = tokens.find(t => t.id === id);
+    if (!token) return;
+    const data = {
+      label: document.getElementById('edit-token-label').value.trim() || 'Token',
+      color: document.getElementById('edit-token-color').value,
+      shape: document.getElementById('edit-token-shape').value,
+      size: parseInt(document.getElementById('edit-token-size').value),
+      grid_x: parseInt(document.getElementById('edit-token-gx').value) || 0,
+      grid_y: parseInt(document.getElementById('edit-token-gy').value) || 0,
+    };
+    fetch(`/maps/${mapState.id}/tokens/${id}/update`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    })
+      .then(r => r.json())
+      .then(updated => {
+        Object.assign(token, updated);
+        renderAllTokens();
+        document.getElementById('token-edit-modal').style.display = 'none';
+      });
+  });
+}
 
-document.getElementById('token-edit-cancel').addEventListener('click', function () {
-  document.getElementById('token-edit-modal').style.display = 'none';
-});
+const tokenEditCancel = document.getElementById('token-edit-cancel');
+if (tokenEditCancel) {
+  tokenEditCancel.addEventListener('click', function () {
+    document.getElementById('token-edit-modal').style.display = 'none';
+  });
+}
+
+const placeNewBtn = document.getElementById('place-new-btn');
+if (placeNewBtn) {
+  placeNewBtn.addEventListener('click', setNewTokenPlacement);
+}
+
+const clearPlacementBtn = document.getElementById('clear-placement');
+if (clearPlacementBtn) {
+  clearPlacementBtn.addEventListener('click', cancelPlacement);
+}
 
 function deleteToken(id) {
   if (!confirm('Delete this token?')) return;

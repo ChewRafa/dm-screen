@@ -37,6 +37,9 @@
   --c-green-hover: #6fb56f;
   --c-blue: #5a8fd6;
 
+  /* Map grid overlay */
+  --c-grid: rgba(70, 58, 92, 0.55);
+
   /* Light palette (parchment) */
   --c-l-bg: #f2ecdd;
   --c-l-surface: #faf6ea;
@@ -49,6 +52,9 @@
   --c-l-gold-hover: #a17f27;
   --c-l-blood: #8f2f2f;
   --c-l-green: #3e7d3e;
+
+  /* Map grid overlay */
+  --c-grid: rgba(179, 165, 132, 0.65);
 }
 
 /* ============================ Dark theme ============================ */

@@ -9,16 +9,15 @@
     <div class="map-toolbar">
       <strong>{{ map.name }}</strong>
       <span class="map-info">{{ map.width }}×{{ map.height }} · Grid: {{ map.grid_size }}px</span>
-      <a href="/maps" class="secondary outline" style="padding:0.2rem 0.6rem;">← Back</a>
+      <a href="/maps" role="button" class="secondary outline toolbar-link">← Back</a>
     </div>
-    <div id="map-container" class="map-container" style="position:relative;display:inline-block;">
+    <div id="map-container" class="map-container">
       <img id="map-image" src="/{{ map.image_path }}" alt="{{ map.name }}"
-           style="display:block;max-width:100%;height:auto;"
            data-width="{{ map.width }}" data-height="{{ map.height }}" data-grid="{{ map.grid_size }}"
            data-map-id="{{ map.id }}">
-      <canvas id="map-grid" style="position:absolute;top:0;left:0;pointer-events:none;"></canvas>
-      <div id="drag-highlight" style="position:absolute;top:0;left:0;pointer-events:none;display:none;"></div>
-      <div id="tokens-layer" style="position:absolute;top:0;left:0;pointer-events:none;"></div>
+      <canvas id="map-grid"></canvas>
+      <div id="drag-highlight" style="display:none;"></div>
+      <div id="tokens-layer"></div>
     </div>
   </div>
 
@@ -70,7 +69,7 @@
             </select>
           </label>
         </div>
-        <button id="place-new-btn" class="secondary" onclick="setNewTokenPlacement()">Click map to place</button>
+        <button id="place-new-btn" class="secondary">Click map to place</button>
       </div>
     </article>
 
@@ -79,7 +78,7 @@
       <div id="map-token-list">
         <p><small><em>No tokens placed yet.</em></small></p>
       </div>
-      <button id="clear-placement" class="contrast outline" style="display:none;margin-top:0.5rem;" onclick="cancelPlacement()">Cancel placement</button>
+      <button id="clear-placement" class="contrast outline" style="display:none;">Cancel placement</button>
     </article>
   </aside>
 </div>
@@ -142,7 +141,7 @@
   <div class="context-menu-item danger" data-action="delete">Delete Token</div>
 </div>
 
-<script src="/static/map.js"></script>
+<script src="/static/map.js?v=5"></script>
 <script>
 document.addEventListener('DOMContentLoaded', function () {
   const img = document.getElementById('map-image');

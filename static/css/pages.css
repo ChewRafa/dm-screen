@@ -184,12 +184,34 @@
   font-size: 0.85rem;
 }
 
+.map-toolbar a.toolbar-link {
+  padding: 0.2rem 0.6rem;
+  margin: 0;
+}
+
 .map-container {
+  position: relative;
+  display: inline-block;
   overflow: auto;
   max-height: calc(100vh - var(--topbar-height) - 7rem);
   border: 2px solid var(--c-border-strong);
   border-radius: var(--radius);
   background: var(--c-bg-base);
+}
+
+.map-container img#map-image {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+.map-container #map-grid,
+.map-container #drag-highlight,
+.map-container #tokens-layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
 }
 
 .map-sidebar {
@@ -266,7 +288,20 @@
 }
 
 .token-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  display: inline-block;
   flex-shrink: 0;
+}
+
+.token-list-remove {
+  padding: 0.1rem 0.3rem;
+  margin-left: auto;
+}
+
+.map-sidebar #clear-placement {
+  margin-top: 0.5rem;
 }
 
 .map-token {
