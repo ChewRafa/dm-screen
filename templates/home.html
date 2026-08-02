@@ -1,43 +1,73 @@
 {% extends "base.html" %}
 {% block title %}Dashboard{% endblock %}
 {% block content %}
-<h1>Welcome, {{ username }}</h1>
+<div class="page-head">
+  <h1>Welcome, {{ username }}</h1>
+  <p>Your DM Screen at a glance.</p>
+</div>
 
-<div class="grid">
-  <div>
-    <article>
-      <header><h2>Recent Campaigns</h2></header>
+<div class="dash-stats">
+  <a class="dash-stat" href="/campaigns">
+    <span class="dash-stat-value">{{ stats.campaigns }}</span>
+    <span class="dash-stat-label">Campaigns</span>
+  </a>
+  <a class="dash-stat" href="/npcs">
+    <span class="dash-stat-value">{{ stats.npcs }}</span>
+    <span class="dash-stat-label">NPCs</span>
+  </a>
+  <a class="dash-stat" href="/sessions">
+    <span class="dash-stat-value">{{ stats.sessions }}</span>
+    <span class="dash-stat-label">Sessions</span>
+  </a>
+  <a class="dash-stat" href="/maps">
+    <span class="dash-stat-value">{{ stats.maps }}</span>
+    <span class="dash-stat-label">Battle Maps</span>
+  </a>
+</div>
+
+<div class="dash-grid">
+  <article class="card">
+    <header class="card-header"><h2>Recent Campaigns</h2></header>
+    <div class="card-body">
       {% if campaigns %}
-      <ul>
+      <ul class="dash-list">
         {% for c in campaigns %}
-        <li><a href="/campaigns#campaign-{{ c.id }}">{{ c.name }}</a> <small>({{ c.world }})</small></li>
-        {% endfor %}
-      </ul>
-      {% else %}
-      <p>No campaigns yet. <a href="/campaigns">Create one!</a></p>
-      {% endif %}
-    </article>
-  </div>
-  <div>
-    <article>
-      <header><h2>Recent NPCs</h2></header>
-      {% if npcs %}
-      <ul>
-        {% for n in npcs %}
         <li>
-          <a href="/npcs#npc-{{ n.id }}">{{ n.name }}</a>
-          {% if n.campaign_name %}<small>({{ n.campaign_name }})</small>{% endif %}
+          <a href="/campaigns#campaign-{{ c.id }}">{{ c.name }}</a>
+          <small>{{ c.world }}</small>
         </li>
         {% endfor %}
       </ul>
       {% else %}
-      <p>No NPCs yet. <a href="/npcs">Create one!</a></p>
+      <div class="empty-state">
+        <p>No campaigns yet. <a href="/campaigns">Create one!</a></p>
+      </div>
       {% endif %}
-    </article>
-  </div>
+    </div>
+  </article>
+
+  <article class="card">
+    <header class="card-header"><h2>Recent NPCs</h2></header>
+    <div class="card-body">
+      {% if npcs %}
+      <ul class="dash-list">
+        {% for n in npcs %}
+        <li>
+          <a href="/npcs#npc-{{ n.id }}">{{ n.name }}</a>
+          {% if n.campaign_name %}<small>{{ n.campaign_name }}</small>{% endif %}
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <div class="empty-state">
+        <p>No NPCs yet. <a href="/npcs">Create one!</a></p>
+      </div>
+      {% endif %}
+    </div>
+  </article>
 </div>
 
-<div class="grid">
+<div class="dash-actions">
   <a href="/campaigns" role="button" class="secondary">Manage Campaigns</a>
   <a href="/npcs" role="button" class="secondary">Manage NPCs</a>
   <a href="/combat" role="button" class="secondary">Combat Tools</a>

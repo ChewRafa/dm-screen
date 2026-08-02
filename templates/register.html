@@ -1,13 +1,14 @@
 {% extends "base.html" %}
 {% block title %}Register{% endblock %}
+{% block body_class %}auth-page{% endblock %}
 {% block content %}
-<article style="max-width: 400px; margin: 4rem auto;">
-  <hgroup>
+<div class="auth-card">
+  <div class="auth-brand">
     <h1>Create Account</h1>
-    <h2>Start managing your D&D campaigns</h2>
-  </hgroup>
+    <p>Start managing your D&D campaigns</p>
+  </div>
   {% if error %}
-  <p style="color: var(--pico-color-red);">{{ error }}</p>
+  <p class="auth-error" role="alert">{{ error }}</p>
   {% endif %}
   <form method="post">
     <label>
@@ -20,6 +21,6 @@
     </label>
     <button type="submit">Register</button>
   </form>
-  <p>Already have an account? <a href="/login">Login</a></p>
-</article>
+  <p class="auth-footer">Already have an account? <a href="/login">Login</a></p>
+</div>
 {% endblock %}

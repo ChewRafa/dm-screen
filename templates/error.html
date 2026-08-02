@@ -18,20 +18,25 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
-  <link rel="stylesheet" href="/static/css/tokens.css?v=4">
-  <link rel="stylesheet" href="/static/css/app.css?v=4">
-  <link rel="stylesheet" href="/static/css/pages.css?v=4">
+  <link rel="stylesheet" href="/static/css/tokens.css?v=6">
+  <link rel="stylesheet" href="/static/css/app.css?v=6">
+  <link rel="stylesheet" href="/static/css/pages.css?v=6">
 </head>
 <body>
-  <main style="min-height:100vh;display:grid;place-items:center;padding:1.5rem;">
-    <article style="max-width:500px;width:100%;text-align:center;">
-      <h1 style="font-size:3rem;margin-bottom:0.25rem;color:var(--c-blood, #b23b3b);">{{ status_code }}</h1>
+  <main class="error-page">
+    <article class="error-card">
+      <h1 class="error-code">{{ status_code }}</h1>
       <p>{{ detail }}</p>
-      <div style="display:flex;gap:0.5rem;justify-content:center;flex-wrap:wrap;">
+      <div class="error-actions">
         <a href="/" role="button" class="secondary">Go Home</a>
-        <a href="javascript:history.back()" role="button" class="outline">Go Back</a>
+        <button type="button" class="outline" id="go-back">Go Back</button>
       </div>
     </article>
   </main>
+  <script>
+    document.getElementById('go-back').addEventListener('click', function () {
+      history.back();
+    });
+  </script>
 </body>
 </html>

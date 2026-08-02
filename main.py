@@ -16,6 +16,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 import bcrypt
 from starlette.middleware.sessions import SessionMiddleware
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 BASE_DIR = Path(__file__).parent
 DB_PATH = BASE_DIR / "data" / "5etools.db"
@@ -52,6 +53,7 @@ async def no_cache_static(request: Request, call_next):
 
 
 @app.exception_handler(HTTPException)
+@app.exception_handler(StarletteHTTPException)
 async def http_exception_handler(request: Request, exc: HTTPException):
     if exc.status_code == 303 and "Location" in exc.headers:
         return RedirectResponse(url=exc.headers["Location"], status_code=303)
@@ -572,9 +574,21 @@ def home(request: Request):
         LEFT JOIN campaigns ON npcs.campaign_id = campaigns.id
         WHERE npcs.user_id = ? ORDER BY npcs.updated_at DESC LIMIT 5""", (user_id,)
     ).fetchall()
+    stats = {
+        "campaigns": conn.execute("SELECT COUNT(*) FROM campaigns WHERE user_id = ?", (user_id,)).fetchone()[0],
+        "npcs": conn.execute("SELECT COUNT(*) FROM npcs WHERE user_id = ?", (user_id,)).fetchone()[0],
+        "sessions": conn.execute(
+            "SELECT COUNT(*) FROM sessions_tbl s JOIN campaigns c ON s.campaign_id = c.id WHERE c.user_id = ?",
+            (user_id,)
+        ).fetchone()[0],
+        "maps": conn.execute(
+            "SELECT COUNT(*) FROM maps m JOIN campaigns c ON m.campaign_id = c.id WHERE c.user_id = ?",
+            (user_id,)
+        ).fetchone()[0],
+    }
     conn.close()
     return templates.TemplateResponse(request, "home.html", {
-        "request": request, "campaigns": campaigns, "npcs": npcs,
+        "request": request, "campaigns": campaigns, "npcs": npcs, "stats": stats,
         "username": request.session.get("username")
     })
 

@@ -806,3 +806,183 @@
 .muted {
   color: var(--c-text-muted);
 }
+
+/* ==================== Phase 5 Home / Auth / Error ==================== */
+
+/* Dashboard */
+.dash-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 1.25rem;
+}
+
+.dash-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 1rem 0.75rem;
+  background: var(--pico-card-background-color);
+  border: 1px solid var(--c-border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+  transition: border-color 0.1s ease, transform 0.1s ease;
+}
+
+.dash-stat:hover {
+  border-color: var(--c-gold);
+  transform: translateY(-2px);
+}
+
+.dash-stat-value {
+  font-family: var(--font-display);
+  font-size: 1.8rem;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--c-gold);
+}
+
+.dash-stat-label {
+  font-size: 0.78rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--c-text-muted);
+}
+
+.dash-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+}
+
+.card-header h2 {
+  margin: 0;
+  font-size: 1rem;
+  letter-spacing: 0.03em;
+}
+
+.dash-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.dash-list li {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  padding: 0.35rem 0;
+  border-bottom: 1px dashed var(--c-border);
+}
+
+.dash-list li:last-child {
+  border-bottom: none;
+}
+
+.dash-list li small {
+  color: var(--c-text-muted);
+}
+
+.dash-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.dash-actions a[role="button"] {
+  margin: 0;
+  width: auto;
+}
+
+/* Auth pages */
+body.auth-page .content {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  padding: 1.5rem;
+}
+
+.auth-card {
+  width: 100%;
+  max-width: 400px;
+  padding: 2rem 1.75rem;
+  background: var(--pico-card-background-color);
+  border: 1px solid var(--c-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow);
+}
+
+.auth-brand {
+  margin-bottom: 1.25rem;
+}
+
+.auth-brand h1 {
+  margin-bottom: 0.15rem;
+  color: var(--c-gold);
+}
+
+.auth-brand p {
+  margin: 0;
+  color: var(--c-text-muted);
+}
+
+.auth-error {
+  padding: 0.6rem 0.8rem;
+  margin-bottom: 1rem;
+  border: 1px solid var(--c-blood);
+  border-radius: var(--radius-sm);
+  background: rgba(178, 59, 59, 0.1);
+  color: var(--pico-color-red);
+  font-size: 0.9rem;
+}
+
+.auth-footer {
+  margin: 1rem 0 0;
+  text-align: center;
+  font-size: 0.9rem;
+  color: var(--c-text-muted);
+}
+
+/* Error page */
+.error-page {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 1.5rem;
+}
+
+.error-card {
+  width: 100%;
+  max-width: 500px;
+  padding: 2.5rem 2rem;
+  text-align: center;
+  background: var(--pico-card-background-color);
+  border: 1px solid var(--c-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow);
+}
+
+.error-code {
+  font-family: var(--font-display);
+  font-size: 3.5rem;
+  line-height: 1;
+  margin: 0 0 0.5rem;
+  color: var(--c-blood);
+}
+
+.error-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  justify-content: center;
+  margin-top: 1.25rem;
+}
+
+.error-actions a[role="button"],
+.error-actions button {
+  margin: 0;
+  width: auto;
+}
