@@ -49,16 +49,14 @@ function renderHistory() {
 // ==================== THEME TOGGLE ====================
 
 (function initTheme() {
-  const saved = localStorage.getItem('theme');
-  if (saved) {
-    document.documentElement.setAttribute('data-theme', saved);
-    updateThemeIcon(saved);
-  }
+  const saved = localStorage.getItem('theme') || 'dark';
+  document.documentElement.setAttribute('data-theme', saved);
+  updateThemeIcon(saved);
 })();
 
 function toggleTheme() {
   const html = document.documentElement;
-  const current = html.getAttribute('data-theme') || 'light';
+  const current = html.getAttribute('data-theme') || 'dark';
   const next = current === 'dark' ? 'light' : 'dark';
   html.setAttribute('data-theme', next);
   localStorage.setItem('theme', next);
@@ -67,12 +65,63 @@ function toggleTheme() {
 
 function updateThemeIcon(theme) {
   const btn = document.getElementById('theme-toggle');
-  if (btn) btn.textContent = theme === 'dark' ? '☀️' : '🌙';
+  if (!btn) return;
+  btn.innerHTML = theme === 'dark'
+    ? '<svg aria-hidden="true"><use href="#i-sun"/></svg>'
+    : '<svg aria-hidden="true"><use href="#i-moon"/></svg>';
 }
 
 document.addEventListener('DOMContentLoaded', function() {
   const btn = document.getElementById('theme-toggle');
   if (btn) btn.addEventListener('click', toggleTheme);
+});
+
+// ==================== TOASTS ====================
+
+window.toastState = function () {
+  return {
+    toasts: [],
+    init() {
+      const seed = window.__FLASHES__ || [];
+      seed.forEach(t => this.push(t.message, t.type, null));
+      window.__FLASHES__ = [];
+      document.addEventListener('dm:toast', (e) => {
+        const d = e.detail || {};
+        this.push(d.message, d.type, d.timeout);
+      });
+    },
+    icon(type) {
+      if (type === 'error') return 'i-alert';
+      if (type === 'info') return 'i-info';
+      return 'i-check';
+    },
+    push(message, type = 'success', timeout = 4000) {
+      if (!message) return;
+      const id = Date.now() + Math.random();
+      this.toasts.push({ id, message, type: type === 'error' ? 'error' : (type === 'info' ? 'info' : 'success') });
+      if (timeout) setTimeout(() => this.remove(id), timeout);
+      return id;
+    },
+    remove(id) {
+      this.toasts = this.toasts.filter(t => t.id !== id);
+    },
+  };
+};
+
+// Programmatic toast from anywhere (maps, combat, HTMX responses)
+window.pushToast = function (message, type = 'success', timeout) {
+  document.dispatchEvent(new CustomEvent('dm:toast', {
+    detail: { message, type, timeout },
+  }));
+};
+
+// Legacy flash fallback: if any .flash-* rendered on page, surface as toasts
+document.addEventListener('DOMContentLoaded', function () {
+  document.querySelectorAll('.flash-success, .flash-error, .flash-info').forEach(function (el) {
+    const type = el.classList.contains('flash-error') ? 'error' : (el.classList.contains('flash-info') ? 'info' : 'success');
+    window.pushToast(el.textContent.trim(), type);
+    el.remove();
+  });
 });
 
 function clearHistory() {

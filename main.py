@@ -68,6 +68,11 @@ def from_json(value):
 templates.env.filters["from_json"] = from_json
 
 
+def is_htmx(request: Request) -> bool:
+    """True when the request is an HTMX partial (fragment) request."""
+    return request.headers.get("HX-Request") == "true"
+
+
 def flash(request: Request, message: str, type: str = "success"):
     flashes = request.session.setdefault("_flashes", [])
     flashes.append({"message": message, "type": type})

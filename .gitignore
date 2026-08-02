@@ -29,7 +29,7 @@ Thumbs.db
 *.db
 *.sqlite
 *.sqlite3
-
+data/
 # Environment
 .env
 .env.local

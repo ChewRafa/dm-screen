@@ -1,0 +1,211 @@
+/* ==========================================================================
+   DMScreen Design Tokens — "Dark Fantasy" theme
+   Loaded AFTER Pico CSS so token overrides win in the cascade.
+   ========================================================================== */
+
+:root {
+  /* Typography */
+  --font-display: "Cinzel", Georgia, "Times New Roman", serif;
+  --font-body: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Consolas, monospace;
+
+  /* Layout */
+  --sidebar-width: 252px;
+  --topbar-height: 62px;
+  --content-max-width: 1400px;
+  --radius-sm: 6px;
+  --radius: 10px;
+  --radius-lg: 16px;
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
+  --shadow-lg: 0 16px 48px rgba(0, 0, 0, 0.6);
+
+  /* Dark palette (default) */
+  --c-bg-base: #14111a;
+  --c-bg-surface: #1b1722;
+  --c-bg-raised: #242031;
+  --c-border: #312a40;
+  --c-border-strong: #463a5c;
+  --c-text: #ece6d6;
+  --c-text-muted: #a89eb9;
+  --c-gold: #c9a24b;
+  --c-gold-hover: #d9b364;
+  --c-gold-dim: rgba(201, 162, 75, 0.14);
+  --c-blood: #b23b3b;
+  --c-blood-hover: #ca4a4a;
+  --c-green: #5fa05f;
+  --c-green-hover: #6fb56f;
+  --c-blue: #5a8fd6;
+
+  /* Light palette (parchment) */
+  --c-l-bg: #f2ecdd;
+  --c-l-surface: #faf6ea;
+  --c-l-raised: #ffffff;
+  --c-l-border: #d8cfb6;
+  --c-l-border-strong: #b3a584;
+  --c-l-text: #2b2420;
+  --c-l-muted: #72684f;
+  --c-l-gold: #8a6b1e;
+  --c-l-gold-hover: #a17f27;
+  --c-l-blood: #8f2f2f;
+  --c-l-green: #3e7d3e;
+}
+
+/* ============================ Dark theme ============================ */
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --pico-background-color: var(--c-bg-base);
+  --pico-color: var(--c-text);
+  --pico-muted-color: var(--c-text-muted);
+  --pico-muted-border-color: var(--c-border);
+  --pico-text-selection-color: var(--c-gold-dim);
+
+  --pico-primary: var(--c-gold);
+  --pico-primary-background: var(--c-gold);
+  --pico-primary-border: var(--c-gold);
+  --pico-primary-hover: var(--c-gold-hover);
+  --pico-primary-hover-background: var(--c-gold-hover);
+  --pico-primary-hover-border: var(--c-gold-hover);
+  --pico-primary-focus: var(--c-gold-dim);
+  --pico-primary-inverse: #191207;
+  --pico-primary-underline: var(--c-gold);
+
+  --pico-card-background-color: var(--c-bg-surface);
+  --pico-card-border-color: var(--c-border);
+  --pico-card-sectioning-background-color: var(--c-bg-raised);
+  --pico-card-box-shadow: var(--shadow-sm);
+
+  --pico-ins-color: var(--c-green);
+  --pico-ins-color-inverse: #ffffff;
+  --pico-del-color: var(--c-blood);
+  --pico-del-color-inverse: #ffffff;
+  --pico-mark-background-color: rgba(201, 162, 75, 0.32);
+  --pico-mark-color: inherit;
+
+  --pico-border-radius: var(--radius);
+  --pico-font-family: var(--font-body);
+  --pico-font-family-monospace: var(--font-mono);
+
+  --pico-form-element-background-color: var(--c-bg-base);
+  --pico-form-element-border-color: var(--c-border);
+  --pico-form-element-color: var(--c-text);
+  --pico-form-element-placeholder-color: var(--c-text-muted);
+  --pico-form-element-focus-color: var(--c-gold);
+  --pico-form-element-focus-border-color: var(--c-gold);
+
+  --pico-dropdown-border-color: var(--c-border);
+  --pico-dropdown-bg-color: var(--c-bg-raised);
+  --pico-dropdown-box-shadow: var(--shadow);
+
+  --pico-code-background-color: var(--c-bg-raised);
+  --pico-table-row-stripped-background-color: rgba(255, 255, 255, 0.03);
+
+  --pico-color-red: var(--c-blood);
+  --pico-color-green: var(--c-green);
+  --pico-color-amber: var(--c-gold);
+  --pico-color-blue: var(--c-blue);
+  --pico-color-cyan: #5aa8c2;
+
+  --pico-tooltip-background-color: var(--c-bg-raised);
+  --pico-tooltip-color: var(--c-text);
+}
+
+/* ============================ Light theme ============================ */
+
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  --pico-background-color: var(--c-l-bg);
+  --pico-color: var(--c-l-text);
+  --pico-muted-color: var(--c-l-muted);
+  --pico-muted-border-color: var(--c-l-border);
+  --pico-text-selection-color: rgba(138, 107, 30, 0.18);
+
+  --pico-primary: var(--c-l-gold);
+  --pico-primary-background: var(--c-l-gold);
+  --pico-primary-border: var(--c-l-gold);
+  --pico-primary-hover: var(--c-l-gold-hover);
+  --pico-primary-hover-background: var(--c-l-gold-hover);
+  --pico-primary-hover-border: var(--c-l-gold-hover);
+  --pico-primary-focus: rgba(138, 107, 30, 0.22);
+  --pico-primary-inverse: #fffdf5;
+  --pico-primary-underline: var(--c-l-gold);
+
+  --pico-card-background-color: var(--c-l-surface);
+  --pico-card-border-color: var(--c-l-border);
+  --pico-card-sectioning-background-color: var(--c-l-raised);
+  --pico-card-box-shadow: 0 1px 3px rgba(60, 50, 30, 0.12);
+
+  --pico-ins-color: var(--c-l-green);
+  --pico-ins-color-inverse: #ffffff;
+  --pico-del-color: var(--c-l-blood);
+  --pico-del-color-inverse: #ffffff;
+  --pico-mark-background-color: rgba(138, 107, 30, 0.25);
+  --pico-mark-color: inherit;
+
+  --pico-border-radius: var(--radius);
+  --pico-font-family: var(--font-body);
+  --pico-font-family-monospace: var(--font-mono);
+
+  --pico-form-element-background-color: var(--c-l-raised);
+  --pico-form-element-border-color: var(--c-l-border);
+  --pico-form-element-color: var(--c-l-text);
+  --pico-form-element-placeholder-color: var(--c-l-muted);
+  --pico-form-element-focus-color: var(--c-l-gold);
+  --pico-form-element-focus-border-color: var(--c-l-gold);
+
+  --pico-dropdown-border-color: var(--c-l-border);
+  --pico-dropdown-bg-color: var(--c-l-raised);
+  --pico-dropdown-box-shadow: 0 8px 28px rgba(60, 50, 30, 0.22);
+
+  --pico-code-background-color: var(--c-l-raised);
+  --pico-table-row-stripped-background-color: rgba(60, 50, 30, 0.04);
+
+  --pico-color-red: var(--c-l-blood);
+  --pico-color-green: var(--c-l-green);
+  --pico-color-amber: var(--c-l-gold);
+  --pico-color-blue: #3d6fb8;
+  --pico-color-cyan: #2f7d95;
+}
+
+/* ============================ Base typography ============================ */
+
+body {
+  font-family: var(--pico-font-family, var(--font-body));
+  background-color: var(--pico-background-color, var(--c-bg-base));
+  background-image:
+    radial-gradient(1100px 700px at 15% -10%, var(--c-gold-dim), transparent 55%),
+    radial-gradient(900px 600px at 105% 115%, rgba(178, 59, 59, 0.05), transparent 55%);
+  background-attachment: fixed;
+}
+
+h1, h2, h3, h4 {
+  font-family: var(--font-display);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+hgroup h1, hgroup h2 {
+  font-family: var(--font-display);
+}
+
+::selection {
+  background: var(--pico-text-selection-color, var(--c-gold-dim));
+}
+
+/* Focus ring for keyboard navigation */
+:focus-visible {
+  outline: 2px solid var(--pico-primary, var(--c-gold));
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+/* Respect reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    transition-duration: 0.001ms !important;
+  }
+}
