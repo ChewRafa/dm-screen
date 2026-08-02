@@ -1,32 +1,45 @@
 {% extends "base.html" %}
 {% block title %}Search{% endblock %}
 {% block content %}
-<h1>Search Results: "{{ query }}"</h1>
+<div class="page-head">
+  <h1>Search: &ldquo;{{ query }}&rdquo;</h1>
+  <p class="muted">Campaigns &amp; NPCs matching your search.</p>
+</div>
 
 {% if campaigns %}
 <h2>Campaigns</h2>
-<ul>
+<ul class="ref-search-list">
   {% for c in campaigns %}
-  <li><a href="/campaigns#campaign-{{ c.id }}">{{ c.name }}</a> — {{ c.world }}</li>
+  <li class="ref-search-row">
+    <a href="/campaigns#campaign-{{ c.id }}">
+      <span class="ref-search-name">{{ c.name }}</span>
+      {% if c.world %}<span class="ref-search-subtitle">{{ c.world }}</span>{% endif %}
+      <span class="search-dropdown-badge">Campaign</span>
+    </a>
+  </li>
   {% endfor %}
 </ul>
 {% endif %}
 
 {% if npcs %}
-<h2>NPCs & Characters</h2>
-<ul>
+<h2>NPCs &amp; Characters</h2>
+<ul class="ref-search-list">
   {% for n in npcs %}
-  <li>
-    <a href="/npcs#npc-{{ n.id }}">{{ n.name }}</a>
-    {% if n.campaign_name %}<small>({{ n.campaign_name }})</small>{% endif %}
+  <li class="ref-search-row">
+    <a href="/npcs#npc-{{ n.id }}">
+      <span class="ref-search-name">{{ n.name }}</span>
+      {% if n.campaign_name %}<span class="ref-search-subtitle">{{ n.campaign_name }}</span>{% endif %}
+      <span class="search-dropdown-badge">NPC</span>
+    </a>
   </li>
   {% endfor %}
 </ul>
 {% endif %}
 
 {% if not campaigns and not npcs %}
-<article>
-  <p>No results found for "{{ query }}". Try a different search term.</p>
+<article class="ref-search-empty">
+  <p>No results found for &ldquo;{{ query }}&rdquo;. Try a different search term.</p>
+  <p><a href="/reference/search?q={{ query | urlencode }}">Search reference data</a> instead?</p>
 </article>
 {% endif %}
 {% endblock %}

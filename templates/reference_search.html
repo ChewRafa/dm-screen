@@ -1,7 +1,10 @@
 {% extends "base.html" %}
 {% block title %}Reference Search{% endblock %}
 {% block content %}
-<h1>Reference Search{% if query %} &ldquo;{{ query }}&rdquo;{% endif %}</h1>
+<div class="page-head">
+  <h1>Reference{% if query %} &ldquo;{{ query }}&rdquo;{% endif %}</h1>
+  <p class="muted">Search rules, monsters, spells, and more from the 5e.tools dataset.</p>
+</div>
 
 <form action="/reference/search" method="get" role="search" autocomplete="off" class="ref-search-form">
   <input type="search" name="q" value="{{ query }}" placeholder="Search rules, monsters, spells..." aria-label="Search rules, monsters, spells" minlength="1" required>
