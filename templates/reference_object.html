@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block title %}{{ row['name'] }} - {{ label }}{% endblock %}
+{% block content %}
+<nav class="ref-backnav" aria-label="Breadcrumb">
+  <ul>
+    <li><a href="/">Home</a></li>
+    <li><a href="/reference/search">Search</a></li>
+  </ul>
+</nav>
+
+<article class="ref-statblock">
+  <header>
+    <hgroup>
+      <h1>{{ row['name'] }}</h1>
+      <p>
+        {{ row['size'] or '' }}{% if row['object_type'] %} {{ row['object_type'] }}{% endif %}
+        {% if row['is_npc'] %} · NPC{% endif %}
+      </p>
+    </hgroup>
+    <span class="ref-source-badge">{{ row['source'] }}</span>
+  </header>
+
+  <div class="grid ref-meta-grid">
+    <div class="ref-meta-box">
+      <h5>Armor Class</h5>
+      <p>{{ row['ac'] or data.get('ac', '—') }}</p>
+    </div>
+    <div class="ref-meta-box">
+      <h5>Hit Points</h5>
+      <p>{{ row['hp'] or data.get('hp', '—') }}</p>
+    </div>
+    <div class="ref-meta-box">
+      <h5>Speed</h5>
+      <p>{% if 'speed' in data %}{{ data['speed'] }} ft.{% else %}—{% endif %}</p>
+    </div>
+  </div>
+
+  <div class="grid ref-abilities">
+    {% for key, label in [('str','STR'),('dex','DEX'),('con','CON'),('int','INT'),('wis','WIS'),('cha','CHA')] %}
+    <div class="ref-ability">
+      <strong>{{ label }}</strong>
+      <span>{{ data.get(key, '—') }}</span>
+      <small>
+        {% if data.get(key) is not none and data.get(key) != '—' %}
+          {% set mod = (data.get(key)|int - 10) // 2 %}{{ '+' if mod >= 0 else '' }}{{ mod }}
+        {% else %}&nbsp;{% endif %}
+      </small>
+    </div>
+    {% endfor %}
+  </div>
+
+  <dl class="ref-detail-list">
+    {% if data.get('immune') %}
+    <div><dt>Damage Immunities</dt><dd>{{ data.get('immune') | join(', ') }}</dd></div>
+    {% endif %}
+    {% if data.get('senses') %}
+    <div><dt>Senses</dt><dd>{{ data.get('senses') | join(', ') }}</dd></div>
+    {% endif %}
+    {% if data.get('conditionImmune') %}
+    <div><dt>Condition Immunities</dt><dd>{{ data.get('conditionImmune') | join(', ') }}</dd></div>
+    {% endif %}
+  </dl>
+
+  {% if data.get('entries') %}
+  <section class="ref-body">
+    {{ render_entries(data.get('entries')) | safe }}
+  </section>
+  {% endif %}
+
+  {% if actions_html %}
+  <section class="ref-section-block">
+    <h3 class="ref-section-title">Actions</h3>{{ actions_html | safe }}
+  </section>
+  {% endif %}
+
+  <details>
+    <summary>Raw data</summary>
+    <pre class="ref-raw">{{ data | tojson(indent=2) }}</pre>
+  </details>
+</article>
+{% endblock %}

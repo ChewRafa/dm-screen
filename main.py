@@ -378,7 +378,13 @@ def render_entries(blocks, conn, depth=0):
                         out.append(f"<h5 class='ref-entry-name'>{escape(it.get('name', ''))}</h5>")
                         out.append(render_entries(it.get("entries", []), conn, depth + 1))
             elif t == "attack":
-                out.append(f"<p>{render_inline_tags(b.get('text', ''), conn)}</p>")
+                parts = []
+                for key in ("attackEntries", "hitEntries"):
+                    for line in b.get(key, []):
+                        parts.append(f"<p>{render_inline_tags(line, conn)}</p>")
+                if not parts and b.get("text"):
+                    parts.append(f"<p>{render_inline_tags(b['text'], conn)}</p>")
+                out.append("".join(parts))
             elif t in ("abilityDc", "abilityAttackMod"):
                 attrs = " ".join(b.get("attributes", []))
                 out.append(f"<p><em>{escape(b.get('name', ''))}</em>{(' ' + escape(attrs)) if attrs else ''}</p>")
@@ -1288,6 +1294,9 @@ def reference_detail(request: Request, entity_type: str, entity_id: int):
         template = "reference_race.html"
     elif entity_type in ("class_entry", "subclass"):
         template = "reference_class.html"
+    elif entity_type in ("object_entry",):
+        ctx["actions_html"] = render_named_sections(data.get("actionEntries"), conn)
+        template = "reference_object.html"
     else:
         extra_cols = {k: row[k] for k in row.keys() if k not in ("id", "name", "source", "data") and row[k] is not None}
         ctx["extra_cols"] = extra_cols

@@ -3,11 +3,13 @@
 {% block body_class %}no-sidebar{% endblock %}
 {% block nav %}{% endblock %}
 {% block topbar %}{% endblock %}
+{% block guest_theme_toggle %}{% endblock %}
 {% block content %}
 <div id="map-page" class="vtt-page">
   <div class="map-toolbar">
     <strong>{{ map.name }}</strong>
     <span class="map-info">Player View</span>
+    <button id="theme-toggle" class="icon-btn" title="Toggle theme" aria-label="Toggle theme"></button>
   </div>
   <div id="map-container" class="map-container">
     <img id="map-image" src="/{{ map.image_path }}" alt="{{ map.name }}"

@@ -59,7 +59,7 @@ def test_home_requires_auth(client):
 def test_login_page_themed(client):
     r = client.get("/login")
     assert r.status_code == 200
-    for marker in ("auth-page", "auth-card", "auth-brand"):
+    for marker in ("auth-page", "auth-card", "auth-brand", 'id="theme-toggle"', "/static/app.js"):
         assert marker in r.text, marker
     assert "max-width: 400px" not in r.text
 
@@ -130,7 +130,7 @@ def test_register_duplicate_username(client):
 def test_error_page_uses_themed_template(client):
     r = client.get("/this-route-does-not-exist")
     assert r.status_code == 404
-    for marker in ("error-page", "error-card", "error-code", "404"):
+    for marker in ("error-page", "error-card", "error-code", "404", 'id="theme-toggle"', "/static/app.js"):
         assert marker in r.text, marker
     assert "onclick=" not in r.text
     assert "javascript:history" not in r.text

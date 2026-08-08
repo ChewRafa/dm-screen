@@ -52,15 +52,15 @@
   --c-l-gold-hover: #a17f27;
   --c-l-blood: #8f2f2f;
   --c-l-green: #3e7d3e;
-
-  /* Map grid overlay */
-  --c-grid: rgba(179, 165, 132, 0.65);
 }
 
 /* ============================ Dark theme ============================ */
 
 :root[data-theme="dark"] {
   color-scheme: dark;
+
+  /* Map grid overlay (dark) */
+  --c-grid: rgba(70, 58, 92, 0.55);
 
   --pico-background-color: var(--c-bg-base);
   --pico-color: var(--c-text);
@@ -122,6 +122,29 @@
 
 :root[data-theme="light"] {
   color-scheme: light;
+
+  /* App palette (remap --c-* to the parchment light values) */
+  --c-bg-base: var(--c-l-bg);
+  --c-bg-surface: var(--c-l-surface);
+  --c-bg-raised: var(--c-l-raised);
+  --c-border: var(--c-l-border);
+  --c-border-strong: var(--c-l-border-strong);
+  --c-text: var(--c-l-text);
+  --c-text-muted: var(--c-l-muted);
+  --c-gold: var(--c-l-gold);
+  --c-gold-hover: var(--c-l-gold-hover);
+  --c-gold-dim: rgba(138, 107, 30, 0.12);
+  --c-blood: var(--c-l-blood);
+  --c-blood-hover: #a83838;
+  --c-green: var(--c-l-green);
+  --c-green-hover: #4a8f4a;
+  --c-blue: #3d6fb8;
+  --shadow-sm: 0 1px 2px rgba(60, 50, 30, 0.08);
+  --shadow: 0 8px 28px rgba(60, 50, 30, 0.14);
+  --shadow-lg: 0 16px 48px rgba(60, 50, 30, 0.18);
+
+  /* Map grid overlay (light parchment) */
+  --c-grid: rgba(179, 165, 132, 0.65);
 
   --pico-background-color: var(--c-l-bg);
   --pico-color: var(--c-l-text);

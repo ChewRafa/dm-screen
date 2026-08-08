@@ -58,6 +58,7 @@ def test_reference_search_returns_results(client):
     ("race", "ref-card"),
     ("feat", "ref-card"),
     ("background", "ref-card"),
+    ("object_entry", "ref-statblock"),
 ])
 def test_reference_detail_pages_render(client, entity_type, template):
     register(client)
@@ -67,6 +68,16 @@ def test_reference_detail_pages_render(client, entity_type, template):
         assert marker in r.text, (marker, entity_type)
     assert "history.back()" not in r.text
     assert "app-shell" in r.text
+
+
+def test_object_entry_renders_statblock_and_actions(client):
+    register(client)
+    r = client.get("/reference/object_entry/2")
+    assert r.status_code == 200, r.status_code
+    for marker in ("ref-statblock", "ref-abilities", "Actions"):
+        assert marker in r.text, marker
+    assert "actionEntries" in r.text
+    assert "<pre class=\"ref-raw\">" in r.text
 
 
 def test_search_page_themed(client):

@@ -620,3 +620,8 @@ window.addEventListener('resize', function () {
   drawGrid();
   renderAllTokens();
 });
+
+document.addEventListener('dm:themechange', function () {
+  drawGrid();
+  renderAllTokens();
+});

@@ -19,9 +19,9 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
-  <link rel="stylesheet" href="/static/css/tokens.css?v=6">
-  <link rel="stylesheet" href="/static/css/app.css?v=6">
-  <link rel="stylesheet" href="/static/css/pages.css?v=6">
+  <link rel="stylesheet" href="/static/css/tokens.css?v=7">
+  <link rel="stylesheet" href="/static/css/app.css?v=8">
+  <link rel="stylesheet" href="/static/css/pages.css?v=7">
 </head>
 <body class="{% block body_class %}{% endblock %}">
 
@@ -163,6 +163,12 @@
 {% set flashes = request.session.pop('_flashes', []) %}
 <script>window.__FLASHES__ = {{ flashes | tojson }};</script>
 
+{% block guest_theme_toggle %}
+{% if not request.session.get("user_id") %}
+<button id="theme-toggle" class="icon-btn theme-toggle-fab" title="Toggle theme" aria-label="Toggle theme"></button>
+{% endif %}
+{% endblock %}
+
 <div id="toast-region" class="toast-region" x-data="toastState()"></div>
 
 <div x-data="confirmDialog()" @dm-confirm.window="ask($event.detail)">
@@ -180,6 +186,6 @@
 
 <script src="https://unpkg.com/htmx.org@1.9.12" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js" defer></script>
-<script src="/static/app.js?v=5"></script>
+<script src="/static/app.js?v=6"></script>
 </body>
 </html>

@@ -189,6 +189,10 @@
   margin: 0;
 }
 
+.map-toolbar .icon-btn {
+  margin-left: auto;
+}
+
 .map-container {
   position: relative;
   display: inline-block;

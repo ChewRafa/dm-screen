@@ -3,6 +3,7 @@
 {% block body_class %}no-sidebar{% endblock %}
 {% block nav %}{% endblock %}
 {% block topbar %}{% endblock %}
+{% block guest_theme_toggle %}{% endblock %}
 {% block content %}
 <div id="map-page" class="map-page">
   <div class="map-main">
@@ -10,6 +11,7 @@
       <strong>{{ map.name }}</strong>
       <span class="map-info">{{ map.width }}×{{ map.height }} · Grid: {{ map.grid_size }}px</span>
       <a href="/maps" role="button" class="secondary outline toolbar-link">← Back</a>
+      <button id="theme-toggle" class="icon-btn" title="Toggle theme" aria-label="Toggle theme"></button>
     </div>
     <div id="map-container" class="map-container">
       <img id="map-image" src="/{{ map.image_path }}" alt="{{ map.name }}"

@@ -74,6 +74,7 @@ def test_map_view_renders(client):
         "map-token-list",
         "token-edit-modal",
         "/static/map.js",
+        'id="theme-toggle"',
     ):
         assert marker in r.text, marker
     assert "app-shell" in r.text
@@ -105,7 +106,7 @@ def test_vtt_view_renders_public(client):
 
     r = client.get(f"/maps/{map_id}/vtt")
     assert r.status_code == 200
-    for marker in ("vtt-page", "map-toolbar", "map-container", "tokens-layer", "/static/map.js"):
+    for marker in ("vtt-page", "map-toolbar", "map-container", "tokens-layer", "/static/map.js", 'id="theme-toggle"'):
         assert marker in r.text, marker
     assert "Player View" in r.text
     assert "onclick=" not in r.text
@@ -117,3 +118,37 @@ def test_map_js_is_theme_aware():
         src = f.read()
     assert "cssVar('--c-grid')" in src
     assert "cssVar('--c-gold')" in src
+    assert "dm:themechange" in src
+
+
+def test_map_grid_token_is_theme_scoped():
+    path = os.path.join(os.path.dirname(main.__file__), "static", "css", "tokens.css")
+    with open(path, encoding="utf-8") as f:
+        src = f.read()
+    assert src.count("--c-grid:") == 3
+    assert ":root[data-theme=\"dark\"]" in src
+    assert ":root[data-theme=\"light\"]" in src
+    for theme in ("dark", "light"):
+        block = src.split(f':root[data-theme="{theme}"]')[1].split("}")[0]
+        assert "--c-grid:" in block
+
+
+def test_light_theme_remaps_app_palette():
+    path = os.path.join(os.path.dirname(main.__file__), "static", "css", "tokens.css")
+    with open(path, encoding="utf-8") as f:
+        src = f.read()
+    light = src.split(':root[data-theme="light"]')[1].split("}")[0]
+    for token in (
+        "--c-bg-surface:",
+        "--c-bg-raised:",
+        "--c-border:",
+        "--c-border-strong:",
+        "--c-text:",
+        "--c-text-muted:",
+        "--c-gold:",
+        "--c-gold-hover:",
+        "--c-blood:",
+        "--c-green:",
+    ):
+        assert token in light, token
+    assert "var(--c-l-" in light

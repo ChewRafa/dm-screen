@@ -18,11 +18,12 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
-  <link rel="stylesheet" href="/static/css/tokens.css?v=6">
-  <link rel="stylesheet" href="/static/css/app.css?v=6">
-  <link rel="stylesheet" href="/static/css/pages.css?v=6">
+  <link rel="stylesheet" href="/static/css/tokens.css?v=7">
+  <link rel="stylesheet" href="/static/css/app.css?v=8">
+  <link rel="stylesheet" href="/static/css/pages.css?v=7">
 </head>
 <body>
+  <button id="theme-toggle" class="icon-btn theme-toggle-fab" title="Toggle theme" aria-label="Toggle theme"></button>
   <main class="error-page">
     <article class="error-card">
       <h1 class="error-code">{{ status_code }}</h1>
@@ -33,6 +34,7 @@
       </div>
     </article>
   </main>
+  <script src="/static/app.js?v=6"></script>
   <script>
     document.getElementById('go-back').addEventListener('click', function () {
       history.back();

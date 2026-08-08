@@ -245,6 +245,14 @@ body.no-sidebar .topbar {
   height: 18px;
 }
 
+.theme-toggle-fab {
+  position: fixed;
+  top: 1rem;
+  right: 1rem;
+  z-index: 1500;
+  background: var(--pico-card-background-color);
+}
+
 /* ============================ User menu ============================ */
 
 .user-menu {
@@ -337,7 +345,7 @@ body.no-sidebar .topbar {
 
 #search-widget {
   position: relative;
-  flex: 0 1 340px;
+  flex: 0 1 460px;
   min-width: 200px;
 }
 
@@ -411,6 +419,7 @@ body.no-sidebar .topbar {
   align-items: center;
   gap: 0.5rem;
   padding: 0.5rem 0.75rem;
+  font-size: 0.9rem;
   text-decoration: none;
   color: inherit;
 }
@@ -438,7 +447,7 @@ body.no-sidebar .topbar {
 .search-dropdown-subtitle {
   flex: 0 0 auto;
   color: var(--c-text-muted);
-  font-size: 0.8rem;
+  font-size: 0.75rem;
   max-width: 45%;
   white-space: nowrap;
   overflow: hidden;
@@ -447,7 +456,7 @@ body.no-sidebar .topbar {
 
 .search-dropdown-badge {
   flex: 0 0 auto;
-  font-size: 0.7rem;
+  font-size: 0.65rem;
   text-transform: uppercase;
   letter-spacing: 0.03em;
   padding: 0.15rem 0.4rem;
@@ -701,6 +710,16 @@ body.no-sidebar .topbar {
 /* ============================ Responsive ============================ */
 
 @media (max-width: 900px) {
+  #search-widget {
+    flex: 1 1 auto;
+  }
+
+  .content {
+    padding: 1.25rem 1rem 4rem;
+  }
+}
+
+@media (max-width: 640px) {
   .sidebar {
     position: fixed;
     left: 0;
@@ -728,16 +747,6 @@ body.no-sidebar .topbar {
     z-index: 1400;
   }
 
-  #search-widget {
-    flex: 1 1 auto;
-  }
-
-  .content {
-    padding: 1.25rem 1rem 4rem;
-  }
-}
-
-@media (max-width: 640px) {
   .user-name {
     display: none;
   }
