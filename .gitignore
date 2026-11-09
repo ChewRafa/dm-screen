@@ -30,6 +30,11 @@ Thumbs.db
 *.sqlite
 *.sqlite3
 data/
+
+# User uploads (may contain copyrighted maps/art)
+static/uploads/*
+!static/uploads/.gitkeep
+
 # Environment
 .env
 .env.local
