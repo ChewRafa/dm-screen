@@ -13,12 +13,23 @@ A web-based Dungeon Master screen for tabletop RPGs. Manage campaigns, NPCs, com
 
 ## Quick Start
 
+With `make` (creates a `.venv` automatically):
+
+```bash
+make install
+make run
+```
+
+Or manually:
+
 ```bash
 pip install -r requirements.txt
 uvicorn main:app --reload
 ```
 
 Open http://localhost:8000 in your browser.
+
+Run `make help` to see all available targets (tests, reference-data ETL, database backup, cleanup).
 
 ## Tech Stack
 
