@@ -17,6 +17,7 @@ With `make` (creates a `.venv` automatically):
 
 ```bash
 make install
+make fetch-data
 make run
 ```
 
@@ -24,12 +25,40 @@ Or manually:
 
 ```bash
 pip install -r requirements.txt
+python scripts/fetch_5etools.py
+python scripts/etl_5etools.py
 uvicorn main:app --reload
 ```
 
 Open http://localhost:8000 in your browser.
 
-Run `make help` to see all available targets (tests, reference-data ETL, database backup, cleanup).
+Run `make help` to see all available targets (tests, reference-data updates, database backup, cleanup).
+
+## Reference Data
+
+The 5e.tools reference database is **not distributed with this repository**.
+Fetch it locally into gitignored paths:
+
+```bash
+make fetch-data   # download JSON into data/5etools/data/
+make etl          # build the reference tables in data/5etools.db
+```
+
+To update an existing install:
+
+```bash
+make update       # back up the DB, fetch only changed files, rebuild the reference tables
+make data-status  # show cached version, last fetch, and database size
+```
+
+Downloads use conditional HTTP requests (ETag/Last-Modified), so repeat runs
+only fetch files that changed. The ETL rebuild takes a few seconds and only
+replaces its own reference tables — campaigns, NPCs, maps, and sessions in the
+same database are preserved.
+
+The fetched data belongs to Wizards of the Coast and is provided by
+[5e.tools](https://5e.tools). It is subject to 5e.tools' terms and applicable
+copyright law; keep it out of version control. See [NOTICE](NOTICE).
 
 ## Tech Stack
 

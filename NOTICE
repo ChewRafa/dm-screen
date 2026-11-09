@@ -1,0 +1,13 @@
+DMScreen is an independent project and is not affiliated with, endorsed by, or
+sponsored by Wizards of the Coast.
+
+This repository does not include or distribute 5e.tools reference data. The
+application's setup/update scripts download that JSON from https://5e.tools at
+the user's request and cache it in the gitignored data/ directory. Those files
+are the property of Wizards of the Coast and are subject to the terms under
+which 5e.tools makes them available. Users are responsible for complying with
+those terms and with applicable copyright law. Do not commit downloaded data or
+uploaded maps/art to this repository.
+
+The source code of this project is licensed under GPL-3.0-only; see LICENSE.
+The licenses of third-party source code and game data are separate.
