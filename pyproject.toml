@@ -7,7 +7,7 @@ name = "dmscreen"
 version = "0.1.0"
 description = "A web-based Dungeon Master screen for managing campaigns, NPCs, combat, and sessions"
 readme = "README.md"
-license = {text = "MIT"}
+license = {text = "GPL-3.0-only"}
 authors = [
     {name = "DMScreen Contributors"}
 ]
