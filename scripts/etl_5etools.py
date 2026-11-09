@@ -640,6 +640,8 @@ def load_entities(conn, file_path, entity_key, table, field_map, skip_fields=Non
 def insert_races(conn):
     """Races + Subraces"""
     path = DATA_DIR / "races.json"
+    if not path.exists():
+        return 0
     data = json_load(path)
     count = 0
 
@@ -766,6 +768,31 @@ def insert_spells(conn):
     return total
 
 
+def parse_cr(value):
+    """Parse a CR string ("1/2", "5", ...) without eval()."""
+    text = str(value if value is not None else "0").strip()
+    try:
+        if "/" in text:
+            numerator, denominator = text.split("/", 1)
+            return float(numerator) / float(denominator)
+        return float(text)
+    except (TypeError, ValueError, ZeroDivisionError):
+        return 0.0
+
+
+def ability_score(value):
+    """Return a numeric ability score; newer stat blocks may use objects."""
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, (int, float)):
+        return int(value)
+    if isinstance(value, dict):
+        candidate = value.get("number", value.get("value"))
+        if isinstance(candidate, (int, float)) and not isinstance(candidate, bool):
+            return int(candidate)
+    return None
+
+
 def insert_monsters(conn):
     """Monsters from data/bestiary/*.json"""
     best_dir = DATA_DIR / "bestiary"
@@ -839,10 +866,7 @@ def insert_monsters(conn):
                 cr_val = mon.get("cr", "0")
                 cr_str = str(cr_val.get("cr", cr_val) if isinstance(cr_val, dict) else cr_val)
                 xp = None
-                try:
-                    cr_float = eval(cr_str) if cr_str else 0
-                except:
-                    cr_float = 0
+                cr_float = parse_cr(cr_str)
                 xp_table = {0:10, 0.125:25, 0.25:50, 0.5:100, 1:200, 2:450, 3:700, 4:1100, 5:1800,
                             6:2300, 7:2900, 8:3900, 9:5000, 10:5900, 11:7200, 12:8400, 13:10000,
                             14:11500, 15:13000, 16:15000, 17:18000, 18:20000, 19:22000, 20:25000,
@@ -866,8 +890,9 @@ def insert_monsters(conn):
                         _spd_val(spd.get("walk")), _spd_val(spd.get("fly")),
                         _spd_val(spd.get("swim")), _spd_val(spd.get("climb")),
                         _spd_val(spd.get("burrow")),
-                        mon.get("str"), mon.get("dex"), mon.get("con"),
-                        mon.get("int"), mon.get("wis"), mon.get("cha"),
+                        ability_score(mon.get("str")), ability_score(mon.get("dex")),
+                        ability_score(mon.get("con")), ability_score(mon.get("int")),
+                        ability_score(mon.get("wis")), ability_score(mon.get("cha")),
                         cr_str, passive, xp,
                         json.dumps(mon, ensure_ascii=False),
                     )
@@ -1402,6 +1427,10 @@ def managed_table_names():
 
 
 def main():
+    if not DATA_DIR.is_dir():
+        raise SystemExit(
+            f"Reference JSON not found in {DATA_DIR}. Run `make fetch-data` first."
+        )
     # Never delete the whole database: user-data tables (users, campaigns, npcs,
     # sessions_tbl, maps, map_tokens) may live alongside the reference tables in
     # the same file. Only drop the reference tables we own, then rebuild them.
