@@ -4,12 +4,31 @@ A web-based Dungeon Master screen for tabletop RPGs. Manage campaigns, NPCs, com
 
 ## Features
 
+- **DM's Screen** — A configurable table-side board at `/screen` with drag-and-drop widgets, 1/2/3-column widths, and per-user saved layouts
 - **Campaign Management** — Create, edit, clone, and delete campaigns with world details, plot threads, and tags
 - **NPC Library** — Store NPC stats, descriptions, and backstories, optionally linked to campaigns
 - **Combat Tracker** — Quick-access NPC stats per campaign with built-in dice rolling (d4–d100)
+- **Rules Reference** — Browse and search imported 5e.tools monsters, spells, items, conditions, and DM screen rules
+- **Random Tables** — Roll on imported tables and name generators directly from the screen
 - **Session Notes** — Log session summaries tied to campaigns
-- **Search** — Full-text search across campaigns and NPCs
+- **Search** — Full-text search across campaigns, NPCs, and reference content
 - **Authentication** — User registration and login with bcrypt password hashing
+
+### DM's Screen Widgets
+
+Add, reorder (drag while editing), resize, and remove these widgets from `/screen`:
+
+- Quick Reference rules sections
+- Pinned monsters, spells, items, and other references
+- Filterable condition rules
+- Initiative tracker with per-campaign NPC import
+- Dice roller
+- Random tables and name generators
+- Campaign summary
+- Autosaving session notes
+
+Layouts are stored per user in SQLite. Initiative and dice history stay in the
+browser's local storage, so each widget keeps its own ephemeral state.
 
 ## Quick Start
 
@@ -54,7 +73,8 @@ make data-status  # show cached version, last fetch, and database size
 Downloads use conditional HTTP requests (ETag/Last-Modified), so repeat runs
 only fetch files that changed. The ETL rebuild takes a few seconds and only
 replaces its own reference tables — campaigns, NPCs, maps, and sessions in the
-same database are preserved.
+same database are preserved. The ETL also imports the DM Screen and Quick
+Reference rule sections used by the `/screen` widgets.
 
 The fetched data belongs to Wizards of the Coast and is provided by
 [5e.tools](https://5e.tools). It is subject to 5e.tools' terms and applicable
@@ -65,7 +85,7 @@ copyright law; keep it out of version control. See [NOTICE](NOTICE).
 - **Backend:** Python / FastAPI
 - **Templates:** Jinja2
 - **Database:** SQLite
-- **Frontend:** Vanilla JavaScript + CSS
+- **Frontend:** Vanilla JavaScript, Alpine.js, HTMX, and CSS
 
 ## License
 
