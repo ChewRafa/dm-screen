@@ -1,0 +1,94 @@
+<div
+  class="modal-overlay"
+  x-show="addOpen"
+  x-cloak
+  @keydown.escape.window="addOpen = false"
+  @click.self="addOpen = false"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="add-widget-title"
+>
+  <div class="modal-content screen-add-modal" x-transition>
+    <header class="screen-add-head">
+      <div class="screen-add-title">
+        <button type="button" class="screen-back" x-show="addView !== 'types'" @click="addView = 'types'">&larr; Back</button>
+        <h3 id="add-widget-title" x-text="addTitle"></h3>
+      </div>
+      <button type="button" class="icon-btn" @click="addOpen = false" aria-label="Close">
+        <svg aria-hidden="true"><use href="#i-x"/></svg>
+      </button>
+    </header>
+
+    <div x-show="addView === 'types'" class="screen-add-grid">
+      {% for type, meta in widget_types.items() %}
+      <button type="button" class="screen-add-tile" @click="pickWidget('{{ type }}')">
+        <strong>{{ meta.label }}</strong>
+        <span>{{ meta.description }}</span>
+      </button>
+      {% endfor %}
+    </div>
+
+    <div x-show="addView === 'quickref'" x-cloak>
+      <input type="search" x-model="quickrefFilter" placeholder="Filter rules sections..." class="screen-modal-search" aria-label="Filter rules sections">
+      <div class="screen-picker-list">
+        {% for entry in quick_ref_catalog %}
+        <button
+          type="button"
+          class="screen-picker-row"
+          data-search="{{ (entry.name ~ ' ' ~ entry.category ~ ' ' ~ entry.source)|lower }}"
+          data-source="{{ entry.source }}"
+          data-category="{{ entry.category }}"
+          data-name="{{ entry.name }}"
+          x-show="!quickrefFilter || $el.dataset.search.includes(quickrefFilter.toLowerCase())"
+          @click="$root.addQuickRef($el)"
+        >
+          <strong>{{ entry.name }}</strong>
+          <span>{{ entry.category }} &middot; {{ entry.source }}</span>
+        </button>
+        {% endfor %}
+      </div>
+      {% if not quick_ref_catalog %}
+      <p class="screen-hint">Reference data is not installed. Run <code>make fetch-data &amp;&amp; make etl</code>.</p>
+      {% endif %}
+    </div>
+
+    <div x-show="addView === 'pinned'" x-cloak>
+      <input type="search" x-model="pinQuery" @input.debounce.250ms="searchPins()" placeholder="Search monsters, spells, items..." class="screen-modal-search" aria-label="Search references to pin">
+      <p class="muted" x-show="pinSearching">Searching&hellip;</p>
+      <div class="screen-picker-list">
+        <template x-for="(r, i) in pinResults" :key="i">
+          <button type="button" class="screen-picker-row" @click="addPin(r)">
+            <strong x-text="r.name"></strong>
+            <span x-text="(r.subtitle ? r.subtitle + ' · ' : '') + r.label + (r.source ? ' · ' + r.source : '')"></span>
+          </button>
+        </template>
+      </div>
+      <p class="muted" x-show="pinQuery.length >= 2 && !pinSearching && pinResults.length === 0">No matches.</p>
+      <p class="screen-hint" x-show="pinQuery.length < 2">Type at least two characters to search the rules database.</p>
+    </div>
+
+    <div x-show="addView === 'table'" x-cloak>
+      <input type="search" x-model="tableFilter" placeholder="Filter tables and name generators..." class="screen-modal-search" aria-label="Filter tables">
+      <div class="screen-picker-list">
+        {% for entry in table_catalog %}
+        <button
+          type="button"
+          class="screen-picker-row"
+          data-search="{{ (entry.name ~ ' ' ~ entry.source ~ ' ' ~ (entry.caption or ''))|lower }}"
+          data-kind="{{ entry.kind }}"
+          data-id="{{ entry.id }}"
+          data-name="{{ entry.name }}"
+          x-show="!tableFilter || $el.dataset.search.includes(tableFilter.toLowerCase())"
+          @click="$root.addTable($el)"
+        >
+          <strong>{{ entry.name }}</strong>
+          <span>{% if entry.kind == 'names' %}Name generator{% else %}Random table{% endif %}{% if entry.source %} &middot; {{ entry.source }}{% endif %}</span>
+        </button>
+        {% endfor %}
+      </div>
+      {% if not table_catalog %}
+      <p class="screen-hint">No tables are available. Run <code>make fetch-data &amp;&amp; make etl</code>.</p>
+      {% endif %}
+    </div>
+  </div>
+</div>

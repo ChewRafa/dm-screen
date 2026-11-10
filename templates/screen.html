@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}DM's Screen{% endblock %}
+{% block content %}
+<div class="page-head screen-page-head">
+  <div>
+    <h1>DM's Screen</h1>
+    <p class="muted">Arrange the references and tools you need to run the session.</p>
+  </div>
+</div>
+
+<script>window.__SCREEN_CONFIG__ = {{ config | tojson }};</script>
+
+<div id="screen-page" x-data="screenBoard(window.__SCREEN_CONFIG__, {{ screen_id }})">
+  <div class="screen-toolbar" role="toolbar" aria-label="Screen tools">
+    <div class="screen-toolbar-group">
+      <button type="button" @click="addOpen = true">+ Add widget</button>
+      <button type="button" class="secondary" :class="{ 'screen-btn-active': editMode }" @click="editMode = !editMode">
+        <span x-text="editMode ? 'Done editing' : 'Edit layout'"></span>
+      </button>
+    </div>
+    <div class="screen-toolbar-group screen-toolbar-right">
+      <span class="screen-save-status" x-text="saveStatus" aria-live="polite"></span>
+      <button type="button" class="secondary outline" @click="reset()">Reset</button>
+    </div>
+  </div>
+
+  <div id="screen-board">
+    {% include "screen/_board.html" %}
+  </div>
+
+  {% include "screen/_add_widget.html" %}
+</div>
+{% endblock %}

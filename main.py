@@ -195,6 +195,18 @@ def init_db():
             FOREIGN KEY (map_id) REFERENCES maps(id) ON DELETE CASCADE,
             FOREIGN KEY (npc_id) REFERENCES npcs(id) ON DELETE SET NULL
         );
+        CREATE TABLE IF NOT EXISTS dm_screens (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL,
+            name TEXT NOT NULL DEFAULT 'My Screen',
+            campaign_id INTEGER DEFAULT NULL,
+            config TEXT NOT NULL DEFAULT '{}',
+            created_at TEXT DEFAULT (datetime('now')),
+            updated_at TEXT DEFAULT (datetime('now')),
+            FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+            FOREIGN KEY (campaign_id) REFERENCES campaigns(id) ON DELETE SET NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_dm_screens_user ON dm_screens(user_id);
     """)
     conn.commit()
     conn.close()
@@ -237,6 +249,7 @@ ENTITY_TABLES = {
     "table_entry": "Random Table",
     "legendary_group": "Legendary Group",
     "source": "Source",
+    "dm_ref_section": "DM Screen Rule",
 }
 
 
@@ -597,6 +610,631 @@ def home(request: Request):
         "request": request, "campaigns": campaigns, "npcs": npcs, "stats": stats,
         "username": request.session.get("username")
     })
+
+
+# ===================== DM SCREEN =====================
+
+SCREEN_WIDGET_TYPES = {
+    "quick_reference": {
+        "label": "Quick Reference",
+        "description": "A DM Screen rules section, rendered inline.",
+        "default_title": "Quick Reference",
+    },
+    "pinned_reference": {
+        "label": "Pinned References",
+        "description": "Pin monsters, spells, items, and other rules for quick access.",
+        "default_title": "Pinned References",
+    },
+    "conditions": {
+        "label": "Conditions",
+        "description": "Expandable condition rules with a quick filter.",
+        "default_title": "Conditions",
+    },
+    "initiative": {
+        "label": "Initiative Tracker",
+        "description": "Track combat turns and import NPCs from a campaign.",
+        "default_title": "Initiative",
+    },
+    "dice": {
+        "label": "Dice Roller",
+        "description": "Roll d4 through d100 with a short history.",
+        "default_title": "Dice",
+    },
+    "random_table": {
+        "label": "Random Table",
+        "description": "Roll on a 5e.tools table or name generator.",
+        "default_title": "Random Table",
+    },
+    "campaign": {
+        "label": "Campaign Summary",
+        "description": "Campaign details, NPCs, sessions, and map links.",
+        "default_title": "Campaign",
+    },
+    "notes": {
+        "label": "Session Notes",
+        "description": "A plain-text scratchpad that saves automatically.",
+        "default_title": "Session Notes",
+    },
+}
+
+DEFAULT_SCREEN_CONFIG = {
+    "version": 1,
+    "widgets": [
+        {
+            "id": "default-combat-rules",
+            "type": "quick_reference",
+            "title": "Combat Quick Reference",
+            "span": 1,
+            "settings": {
+                "source": "DM Screen",
+                "category": "Combat",
+                "sections": ["Cover", "Handling Mobs", "Improvising Damage"],
+            },
+        },
+        {
+            "id": "default-conditions",
+            "type": "conditions",
+            "title": "Conditions",
+            "span": 1,
+            "settings": {"filter": ""},
+        },
+        {
+            "id": "default-dice",
+            "type": "dice",
+            "title": "Dice",
+            "span": 1,
+            "settings": {},
+        },
+        {
+            "id": "default-initiative",
+            "type": "initiative",
+            "title": "Initiative",
+            "span": 2,
+            "settings": {"campaign_id": None},
+        },
+        {
+            "id": "default-campaign",
+            "type": "campaign",
+            "title": "Campaign",
+            "span": 1,
+            "settings": {"campaign_id": None},
+        },
+        {
+            "id": "default-notes",
+            "type": "notes",
+            "title": "Session Notes",
+            "span": 1,
+            "settings": {"text": ""},
+        },
+    ],
+}
+
+
+def _screen_default_config():
+    return json.loads(json.dumps(DEFAULT_SCREEN_CONFIG))
+
+
+def _screen_owned_campaign(conn, user_id, value):
+    try:
+        campaign_id = int(value)
+    except (TypeError, ValueError):
+        return None
+    if campaign_id <= 0:
+        return None
+    row = conn.execute(
+        "SELECT id FROM campaigns WHERE id = ? AND user_id = ?", (campaign_id, user_id)
+    ).fetchone()
+    return campaign_id if row else None
+
+
+def _normalize_screen_settings(wtype, settings, user_id, conn):
+    if not isinstance(settings, dict):
+        settings = {}
+
+    if wtype == "quick_reference":
+        source = str(settings.get("source") or "DM Screen")[:80]
+        category = str(settings.get("category") or "")[:100]
+        raw_sections = settings.get("sections")
+        if not isinstance(raw_sections, list):
+            raw_sections = []
+        sections = []
+        for name in raw_sections[:20]:
+            if isinstance(name, str) and name.strip():
+                sections.append(name.strip()[:140])
+        return {"source": source, "category": category, "sections": sections}
+
+    if wtype == "pinned_reference":
+        items = []
+        raw_items = settings.get("items")
+        if not isinstance(raw_items, list):
+            raw_items = []
+        seen = set()
+        for item in raw_items[:40]:
+            if not isinstance(item, dict):
+                continue
+            entity_type = item.get("entity_type")
+            if entity_type not in ENTITY_TABLES:
+                continue
+            try:
+                entity_id = int(item.get("entity_id"))
+            except (TypeError, ValueError):
+                continue
+            if entity_id <= 0:
+                continue
+            key = (entity_type, entity_id)
+            if key in seen:
+                continue
+            seen.add(key)
+            items.append({"entity_type": entity_type, "entity_id": entity_id})
+        return {"items": items}
+
+    if wtype == "conditions":
+        return {"filter": str(settings.get("filter") or "")[:120]}
+
+    if wtype == "initiative":
+        return {"campaign_id": _screen_owned_campaign(conn, user_id, settings.get("campaign_id"))}
+
+    if wtype == "random_table":
+        kind = settings.get("kind")
+        if kind not in ("table", "names"):
+            kind = "table"
+        try:
+            ref_id = int(settings.get("ref_id") or 0)
+        except (TypeError, ValueError):
+            ref_id = 0
+        return {
+            "kind": kind,
+            "ref_id": ref_id if ref_id > 0 else None,
+            "option": str(settings.get("option") or "")[:120],
+        }
+
+    if wtype == "campaign":
+        return {"campaign_id": _screen_owned_campaign(conn, user_id, settings.get("campaign_id"))}
+
+    if wtype == "notes":
+        text = settings.get("text")
+        if not isinstance(text, str):
+            text = ""
+        return {"text": text[:20000]}
+
+    return {}
+
+
+def normalize_screen_config(raw, user_id, conn):
+    """Return a validated, bounded screen configuration."""
+    if isinstance(raw, str):
+        try:
+            raw = json.loads(raw)
+        except (json.JSONDecodeError, TypeError):
+            raw = {}
+    if not isinstance(raw, dict):
+        raw = {}
+
+    raw_widgets = raw.get("widgets")
+    if not isinstance(raw_widgets, list):
+        raw_widgets = []
+
+    widgets = []
+    seen_ids = set()
+    for item in raw_widgets[:60]:
+        if not isinstance(item, dict):
+            continue
+        wtype = item.get("type")
+        if wtype not in SCREEN_WIDGET_TYPES:
+            continue
+        widget_id = re.sub(r"[^A-Za-z0-9_-]", "", str(item.get("id") or ""))[:64]
+        if not widget_id or widget_id in seen_ids:
+            widget_id = uuid.uuid4().hex[:12]
+        seen_ids.add(widget_id)
+
+        title = item.get("title")
+        if not isinstance(title, str) or not title.strip():
+            title = SCREEN_WIDGET_TYPES[wtype]["default_title"]
+        title = title.strip()[:90]
+
+        try:
+            span = int(item.get("span") or 1)
+        except (TypeError, ValueError):
+            span = 1
+        if span not in (1, 2, 3):
+            span = 1
+
+        widgets.append({
+            "id": widget_id,
+            "type": wtype,
+            "title": title,
+            "span": span,
+            "settings": _normalize_screen_settings(wtype, item.get("settings"), user_id, conn),
+        })
+
+    return {"version": 1, "widgets": widgets}
+
+
+def ensure_screen(user_id, conn):
+    row = conn.execute(
+        "SELECT * FROM dm_screens WHERE user_id = ? ORDER BY updated_at DESC, id DESC LIMIT 1",
+        (user_id,),
+    ).fetchone()
+    if row:
+        return row
+    conn.execute(
+        "INSERT INTO dm_screens (user_id, name, config) VALUES (?, ?, ?)",
+        (user_id, "My Screen", json.dumps(_screen_default_config(), ensure_ascii=False)),
+    )
+    conn.commit()
+    return conn.execute(
+        "SELECT * FROM dm_screens WHERE user_id = ? ORDER BY id DESC LIMIT 1", (user_id,)
+    ).fetchone()
+
+
+def _reference_summary(ref_conn, entity_type, entity_id):
+    if entity_type not in ENTITY_TABLES:
+        return None
+    try:
+        row = ref_conn.execute(
+            f'SELECT * FROM "{entity_type}" WHERE id = ?', (entity_id,)
+        ).fetchone()
+    except sqlite3.OperationalError:
+        return None
+    if not row:
+        return None
+
+    keys = row.keys()
+    label = ENTITY_TABLES.get(entity_type, entity_type)
+    name = row["name"]
+    source = row["source"] if "source" in keys else ""
+    subtitle = ""
+    meta = []
+
+    if entity_type == "monster":
+        subtitle = " · ".join(
+            part for part in (
+                f"CR {row['cr']}" if row["cr"] else "",
+                row["type_name"] or "",
+                row["size"] or "",
+            ) if part
+        )
+        if row["ac"]:
+            meta.append({"label": "AC", "value": row["ac"]})
+        if row["hp_average"]:
+            meta.append({"label": "HP", "value": row["hp_average"]})
+    elif entity_type == "spell":
+        level = row["level"]
+        school = row["school_code"]
+        try:
+            school_row = ref_conn.execute(
+                "SELECT name FROM school WHERE code = ?", (school,)
+            ).fetchone()
+            if school_row:
+                school = school_row["name"]
+        except sqlite3.OperationalError:
+            pass
+        subtitle = ("Cantrip" if level == 0 else f"{level}-level")
+        if school:
+            subtitle += f" {school}"
+    elif entity_type in ("item", "baseitem"):
+        subtitle = " · ".join(str(part) for part in (row["rarity"], row["type_code"]) if part)
+    elif entity_type == "feat":
+        subtitle = row["category"] or ""
+    elif entity_type == "condition_entry":
+        subtitle = "Condition"
+    elif entity_type == "subclass":
+        subtitle = row["class_name"] or ""
+    elif entity_type == "subrace":
+        subtitle = f"Subrace · {row['race_name']}" if row["race_name"] else "Subrace"
+    elif entity_type == "class_entry":
+        subtitle = "Class"
+    elif entity_type == "race":
+        subtitle = "Race"
+    else:
+        subtitle = label
+
+    return {
+        "name": name,
+        "label": label,
+        "subtitle": subtitle,
+        "source": source,
+        "meta": meta,
+        "url": f"/reference/{entity_type}/{entity_id}",
+    }
+
+
+def _quick_reference_data(ref_conn, settings):
+    if ref_conn is None:
+        return {"available": False, "sections": []}
+    try:
+        rows = ref_conn.execute(
+            """SELECT name, data FROM dm_ref_section
+               WHERE source = ? AND category = ?
+               ORDER BY sort_order, name""",
+            (settings.get("source") or "DM Screen", settings.get("category") or ""),
+        ).fetchall()
+    except sqlite3.OperationalError:
+        return {"available": False, "sections": []}
+
+    by_name = {row["name"]: row for row in rows}
+    selected = settings.get("sections") or [row["name"] for row in rows]
+    rendered = []
+    for name in selected:
+        row = by_name.get(name)
+        if not row:
+            continue
+        section = from_json(row["data"])
+        try:
+            html = render_entries(section.get("entries", []), ref_conn)
+        except Exception:
+            html = ""
+        rendered.append({"name": name, "html": html})
+    return {"available": True, "sections": rendered}
+
+
+def _conditions_data(ref_conn):
+    if ref_conn is None:
+        return {"available": False, "conditions": []}
+    try:
+        rows = ref_conn.execute(
+            "SELECT id, name, source, data FROM condition_entry ORDER BY name"
+        ).fetchall()
+    except sqlite3.OperationalError:
+        return {"available": False, "conditions": []}
+
+    conditions = []
+    for row in rows:
+        data = from_json(row["data"])
+        try:
+            html = render_entries(data.get("entries", []), ref_conn)
+        except Exception:
+            html = ""
+        conditions.append({
+            "id": row["id"],
+            "name": row["name"],
+            "source": row["source"],
+            "html": html,
+        })
+    return {"available": True, "conditions": conditions}
+
+
+def _pinned_reference_data(ref_conn, settings):
+    if ref_conn is None:
+        return {"available": False, "items": []}
+    items = []
+    for spec in settings.get("items", []):
+        summary = _reference_summary(ref_conn, spec["entity_type"], spec["entity_id"])
+        if summary:
+            items.append(summary)
+    return {"available": True, "items": items}
+
+
+def _random_table_data(ref_conn, settings):
+    if ref_conn is None or not settings.get("ref_id"):
+        return {"available": ref_conn is not None, "kind": settings.get("kind", "table"), "rows": [], "options": []}
+    kind = settings.get("kind", "table")
+    table = "table_entry" if kind == "table" else "name_table"
+    try:
+        row = ref_conn.execute(
+            f'SELECT name, source, data FROM "{table}" WHERE id = ?',
+            (settings["ref_id"],),
+        ).fetchone()
+    except sqlite3.OperationalError:
+        return {"available": False, "kind": kind, "rows": [], "options": []}
+    if not row:
+        return {"available": True, "kind": kind, "missing": True, "rows": [], "options": []}
+
+    data = from_json(row["data"])
+    result = {
+        "available": True,
+        "kind": kind,
+        "name": row["name"],
+        "source": row["source"],
+        "labels": data.get("colLabels") or [],
+        "rows": data.get("rows") or [],
+        "options": data.get("tables") or [],
+    }
+    return result
+
+
+def _campaign_widget_data(conn, user_id, settings):
+    campaign = None
+    campaign_id = settings.get("campaign_id")
+    if campaign_id:
+        campaign = conn.execute(
+            "SELECT * FROM campaigns WHERE id = ? AND user_id = ?", (campaign_id, user_id)
+        ).fetchone()
+    if not campaign:
+        campaign = conn.execute(
+            "SELECT * FROM campaigns WHERE user_id = ? ORDER BY updated_at DESC LIMIT 1",
+            (user_id,),
+        ).fetchone()
+    if not campaign:
+        return {"campaign": None, "npcs": [], "sessions": [], "maps": []}
+
+    cid = campaign["id"]
+    npcs = conn.execute(
+        "SELECT id, name FROM npcs WHERE user_id = ? AND campaign_id = ? ORDER BY name LIMIT 8",
+        (user_id, cid),
+    ).fetchall()
+    sessions = conn.execute(
+        "SELECT id, title, date FROM sessions_tbl WHERE campaign_id = ? ORDER BY date DESC, id DESC LIMIT 3",
+        (cid,),
+    ).fetchall()
+    maps = conn.execute(
+        "SELECT id, name FROM maps WHERE campaign_id = ? ORDER BY updated_at DESC LIMIT 4",
+        (cid,),
+    ).fetchall()
+    return {
+        "campaign": dict(campaign),
+        "npcs": [dict(r) for r in npcs],
+        "sessions": [dict(r) for r in sessions],
+        "maps": [dict(r) for r in maps],
+    }
+
+
+def build_screen_widget_views(config, user_id, conn):
+    ref_conn = get_ref_db() if REF_DB_PATH.exists() else None
+    views = []
+    try:
+        for widget in config["widgets"]:
+            wtype = widget["type"]
+            settings = widget["settings"]
+            if wtype == "quick_reference":
+                data = _quick_reference_data(ref_conn, settings)
+            elif wtype == "conditions":
+                data = _conditions_data(ref_conn)
+            elif wtype == "pinned_reference":
+                data = _pinned_reference_data(ref_conn, settings)
+            elif wtype == "random_table":
+                data = _random_table_data(ref_conn, settings)
+            elif wtype == "campaign":
+                data = _campaign_widget_data(conn, user_id, settings)
+            elif wtype == "notes":
+                data = {"text": settings.get("text", "")}
+            else:
+                data = {}
+            views.append({**widget, "data": data})
+    finally:
+        if ref_conn is not None:
+            ref_conn.close()
+    return views
+
+
+def _screen_reference_catalog():
+    if not REF_DB_PATH.exists():
+        return {"quick_reference": [], "tables": []}
+    conn = get_ref_db()
+    try:
+        quick_reference = []
+        try:
+            quick_reference = [
+                dict(r) for r in conn.execute(
+                    """SELECT source, category, name FROM dm_ref_section
+                       ORDER BY source, category, sort_order, name"""
+                )
+            ]
+        except sqlite3.OperationalError:
+            pass
+
+        tables = []
+        try:
+            for r in conn.execute(
+                "SELECT id, name, source, caption FROM table_entry ORDER BY name"
+            ):
+                tables.append({
+                    "id": r["id"], "name": r["name"], "source": r["source"],
+                    "caption": r["caption"], "kind": "table",
+                })
+        except sqlite3.OperationalError:
+            pass
+        try:
+            for r in conn.execute("SELECT id, name, source FROM name_table ORDER BY name"):
+                tables.append({
+                    "id": r["id"], "name": r["name"], "source": r["source"],
+                    "caption": None, "kind": "names",
+                })
+        except sqlite3.OperationalError:
+            pass
+    finally:
+        conn.close()
+    return {"quick_reference": quick_reference, "tables": tables}
+
+
+def build_screen_context(request, user_id):
+    conn = get_db()
+    try:
+        row = ensure_screen(user_id, conn)
+        config = normalize_screen_config(from_json(row["config"]), user_id, conn)
+        serialized = json.dumps(config, ensure_ascii=False)
+        if serialized != row["config"]:
+            conn.execute(
+                "UPDATE dm_screens SET config = ?, updated_at = datetime('now') WHERE id = ?",
+                (serialized, row["id"]),
+            )
+            conn.commit()
+        campaigns = [
+            dict(r) for r in conn.execute(
+                "SELECT id, name, world FROM campaigns WHERE user_id = ? ORDER BY updated_at DESC",
+                (user_id,),
+            )
+        ]
+        widgets = build_screen_widget_views(config, user_id, conn)
+        screen_id = row["id"]
+    finally:
+        conn.close()
+
+    catalog = _screen_reference_catalog()
+    return {
+        "request": request,
+        "screen_id": screen_id,
+        "config": config,
+        "widgets": widgets,
+        "campaigns": campaigns,
+        "widget_types": SCREEN_WIDGET_TYPES,
+        "quick_ref_catalog": catalog["quick_reference"],
+        "table_catalog": catalog["tables"],
+        "username": request.session.get("username"),
+    }
+
+
+@app.get("/screen")
+def screen_page(request: Request):
+    user_id = require_auth(request)
+    return templates.TemplateResponse(request, "screen.html", build_screen_context(request, user_id))
+
+
+@app.get("/screen/board")
+def screen_board(request: Request):
+    user_id = require_auth(request)
+    return templates.TemplateResponse(
+        request, "screen/_board.html", build_screen_context(request, user_id)
+    )
+
+
+@app.post("/screen/config")
+async def screen_save_config(request: Request):
+    user_id = require_auth(request)
+    length = request.headers.get("content-length")
+    if length:
+        try:
+            if int(length) > 2_000_000:
+                raise HTTPException(status_code=413)
+        except ValueError:
+            pass
+    try:
+        payload = await request.json()
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid JSON")
+    if not isinstance(payload, dict):
+        raise HTTPException(status_code=400, detail="Invalid config")
+    raw = payload.get("config", payload)
+
+    conn = get_db()
+    try:
+        row = ensure_screen(user_id, conn)
+        config = normalize_screen_config(raw, user_id, conn)
+        conn.execute(
+            "UPDATE dm_screens SET config = ?, updated_at = datetime('now') WHERE id = ? AND user_id = ?",
+            (json.dumps(config, ensure_ascii=False), row["id"], user_id),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+    return JSONResponse({"ok": True, "config": config})
+
+
+@app.post("/screen/reset")
+def screen_reset(request: Request):
+    user_id = require_auth(request)
+    conn = get_db()
+    try:
+        row = ensure_screen(user_id, conn)
+        config = normalize_screen_config(_screen_default_config(), user_id, conn)
+        conn.execute(
+            "UPDATE dm_screens SET config = ?, updated_at = datetime('now') WHERE id = ? AND user_id = ?",
+            (json.dumps(config, ensure_ascii=False), row["id"], user_id),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+    return JSONResponse({"ok": True, "config": config})
 
 
 # ===================== CAMPAIGNS =====================

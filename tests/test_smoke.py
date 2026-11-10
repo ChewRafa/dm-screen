@@ -56,7 +56,7 @@ def test_home_renders_app_shell(client):
 
 def test_section_pages_render(client):
     register(client)
-    for url in ("/campaigns", "/npcs", "/combat", "/sessions", "/maps", "/reference/search"):
+    for url in ("/screen", "/campaigns", "/npcs", "/combat", "/sessions", "/maps", "/reference/search"):
         r = client.get(url)
         assert r.status_code == 200, url
 

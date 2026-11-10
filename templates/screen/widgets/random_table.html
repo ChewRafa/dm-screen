@@ -1,0 +1,28 @@
+{% if not w.data.available %}
+<p class="screen-hint">Reference data is not installed. Run <code>make fetch-data &amp;&amp; make etl</code>.</p>
+{% elif w.data.missing %}
+<p class="muted">This table is no longer available.</p>
+{% else %}
+<div x-data='randomTable({{ w.data|tojson }})' class="screen-table-widget">
+  <div class="screen-table-controls">
+    <template x-if="data.kind === 'names' && data.options.length">
+      <label>
+        Name type
+        <select x-model="option">
+          <template x-for="opt in data.options" :key="opt.option">
+            <option :value="opt.option" x-text="opt.option"></option>
+          </template>
+        </select>
+      </label>
+    </template>
+    <button type="button" @click="roll()" x-text="data.kind === 'names' ? 'Generate name' : 'Roll table'"></button>
+  </div>
+  <p class="screen-table-source" x-text="data.name + (data.source ? ' · ' + data.source : '')"></p>
+  <template x-if="result">
+    <div class="screen-table-result" x-text="result"></div>
+  </template>
+  <template x-if="!result">
+    <p class="muted">Roll to reveal a result.</p>
+  </template>
+</div>
+{% endif %}

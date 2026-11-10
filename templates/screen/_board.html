@@ -1,0 +1,39 @@
+{% if widgets %}
+<div class="screen-grid">
+  {% for w in widgets %}
+  <article
+    class="screen-widget screen-widget--span-{{ w.span }}"
+    data-widget-id="{{ w.id }}"
+    :class="{ 'screen-widget--editing': $root.editMode }"
+    :draggable="$root.editMode"
+    @dragstart="$root.onDragStart($event, '{{ w.id }}')"
+    @dragover.prevent
+    @drop.prevent="$root.onDrop($event, '{{ w.id }}')"
+  >
+    <header class="screen-widget-head">
+      <span class="screen-drag-handle" x-show="$root.editMode" aria-hidden="true" title="Drag to reorder">&#8942;&#8942;</span>
+      <h2>{{ w.title }}</h2>
+      <div class="screen-widget-tools" x-show="$root.editMode">
+        <span class="screen-width-controls" aria-label="Widget width">
+          {% for span in (1, 2, 3) %}
+          <button type="button" class="screen-chip {{ 'active' if w.span == span else '' }}" @click="$root.setSpan('{{ w.id }}', {{ span }})" title="Width {{ span }}">{{ span }}</button>
+          {% endfor %}
+        </span>
+        <button type="button" class="screen-chip" @click="$root.moveWidgetBy('{{ w.id }}', -1)" title="Move earlier" aria-label="Move widget earlier">&#8593;</button>
+        <button type="button" class="screen-chip" @click="$root.moveWidgetBy('{{ w.id }}', 1)" title="Move later" aria-label="Move widget later">&#8595;</button>
+        <button type="button" class="screen-chip screen-chip-danger" @click="$root.removeWidget('{{ w.id }}')" title="Remove widget" aria-label="Remove widget">&#10005;</button>
+      </div>
+    </header>
+    <div class="screen-widget-body">
+      {% include "screen/widgets/" ~ w.type ~ ".html" %}
+    </div>
+  </article>
+  {% endfor %}
+</div>
+{% else %}
+<div class="screen-empty">
+  <h2>Your screen is empty</h2>
+  <p class="muted">Add references and tools to build your table-side dashboard.</p>
+  <button type="button" @click="$root.addOpen = true">+ Add your first widget</button>
+</div>
+{% endif %}

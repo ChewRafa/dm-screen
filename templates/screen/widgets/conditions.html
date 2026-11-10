@@ -1,0 +1,16 @@
+<div class="screen-conditions" x-data='{ q: {{ w.settings["filter"]|tojson }} }'>
+  <input type="search" x-model="q" placeholder="Filter conditions..." aria-label="Filter conditions">
+  {% if not w.data.available %}
+  <p class="screen-hint">Reference data is not installed. Run <code>make fetch-data &amp;&amp; make etl</code>.</p>
+  {% else %}
+  {% for condition in w.data.conditions %}
+  <details class="screen-condition" data-name="{{ condition.name|lower }}" x-show="!q || $el.dataset.name.includes(q.toLowerCase())">
+    <summary>
+      {{ condition.name }}
+      {% if condition.source %}<small>{{ condition.source }}</small>{% endif %}
+    </summary>
+    <div class="ref-body">{{ condition.html | safe }}</div>
+  </details>
+  {% endfor %}
+  {% endif %}
+</div>

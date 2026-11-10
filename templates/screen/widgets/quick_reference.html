@@ -1,0 +1,14 @@
+{% if not w.data.available %}
+<p class="screen-hint">Reference data is not installed. Run <code>make fetch-data &amp;&amp; make etl</code>.</p>
+{% elif w.data.sections %}
+<div class="screen-ref">
+  {% for section in w.data.sections %}
+  <section class="screen-ref-section">
+    <h3 class="screen-ref-title">{{ section.name }}</h3>
+    <div class="ref-body">{{ section.html | safe }}</div>
+  </section>
+  {% endfor %}
+</div>
+{% else %}
+<p class="muted">These rule sections are not in the reference database. Run <code>make fetch-data &amp;&amp; make etl</code>, or add a different Quick Reference widget.</p>
+{% endif %}

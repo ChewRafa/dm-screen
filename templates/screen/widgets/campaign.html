@@ -1,0 +1,65 @@
+{% if not w.data.campaign %}
+<p class="muted">No campaign yet. <a href="/campaigns">Create a campaign</a> to see it here.</p>
+{% else %}
+{% set camp = w.data.campaign %}
+<div class="screen-campaign">
+  <h3>{{ camp.name }}</h3>
+  {% if camp.world %}<p class="muted">{{ camp.world }}</p>{% endif %}
+
+  <div class="screen-campaign-links">
+    <a href="/combat?campaign_id={{ camp.id }}">Combat</a>
+    <a href="/maps?campaign_id={{ camp.id }}">Maps</a>
+    <a href="/campaigns#campaign-{{ camp.id }}">Campaign</a>
+  </div>
+
+  {% if camp.plot_threads %}
+  <div class="screen-campaign-block">
+    <h4>Plot threads</h4>
+    <p>{{ camp.plot_threads }}</p>
+  </div>
+  {% endif %}
+
+  {% if w.data.npcs %}
+  <div class="screen-campaign-block">
+    <h4>NPCs</h4>
+    <ul class="screen-link-list">
+      {% for npc in w.data.npcs %}
+      <li><a href="/npcs#npc-{{ npc.id }}">{{ npc.name }}</a></li>
+      {% endfor %}
+    </ul>
+  </div>
+  {% endif %}
+
+  {% if w.data.sessions %}
+  <div class="screen-campaign-block">
+    <h4>Recent sessions</h4>
+    <ul class="screen-link-list">
+      {% for session in w.data.sessions %}
+      <li><a href="/sessions">{{ session.title }}</a>{% if session.date %} <small>{{ session.date }}</small>{% endif %}</li>
+      {% endfor %}
+    </ul>
+  </div>
+  {% endif %}
+
+  {% if w.data.maps %}
+  <div class="screen-campaign-block">
+    <h4>Maps</h4>
+    <ul class="screen-link-list">
+      {% for map in w.data.maps %}
+      <li><a href="/maps/{{ map.id }}">{{ map.name }}</a></li>
+      {% endfor %}
+    </ul>
+  </div>
+  {% endif %}
+
+  <label class="screen-campaign-select" x-show="$root.editMode">
+    Screen campaign
+    <select @change="$root.setCampaign('{{ w.id }}', $event.target.value)">
+      <option value="">Choose campaign&hellip;</option>
+      {% for campaign in campaigns %}
+      <option value="{{ campaign.id }}" {% if camp.id == campaign.id %}selected{% endif %}>{{ campaign.name }}</option>
+      {% endfor %}
+    </select>
+  </label>
+</div>
+{% endif %}

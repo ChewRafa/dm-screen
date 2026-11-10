@@ -22,6 +22,7 @@
   <link rel="stylesheet" href="/static/css/tokens.css?v=7">
   <link rel="stylesheet" href="/static/css/app.css?v=8">
   <link rel="stylesheet" href="/static/css/pages.css?v=7">
+  <link rel="stylesheet" href="/static/css/screen.css?v=1">
 </head>
 <body class="{% block body_class %}{% endblock %}">
 
@@ -46,6 +47,7 @@
   <symbol id="i-alert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></symbol>
   <symbol id="i-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></symbol>
   <symbol id="i-dice" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="13" width="8" height="8" rx="1.5"/><circle cx="7" cy="7" r="0.5" fill="currentColor"/><circle cx="17" cy="17" r="0.5" fill="currentColor"/></symbol>
+  <symbol id="i-screen" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/><line x1="7" y1="7" x2="10" y2="7"/><line x1="7" y1="10.5" x2="10" y2="10.5"/><line x1="13" y1="7" x2="17" y2="7"/><line x1="13" y1="10.5" x2="17" y2="10.5"/></symbol>
 </svg>
 
 <a class="skip-link" href="#content">Skip to content</a>
@@ -55,6 +57,7 @@
 {% set path = request.url.path %}
 {% set section_map = {
   '/': 'Dashboard',
+  '/screen': "DM's Screen",
   '/campaigns': 'Campaigns',
   '/npcs': 'NPCs & Characters',
   '/combat': 'Combat Tools',
@@ -70,6 +73,7 @@
   {% elif path.startswith('/npcs') %}{% set ns.section = 'NPCs & Characters' %}
   {% elif path.startswith('/combat') %}{% set ns.section = 'Combat Tools' %}
   {% elif path.startswith('/sessions') %}{% set ns.section = 'Sessions' %}
+  {% elif path.startswith('/screen') %}{% set ns.section = "DM's Screen" %}
   {% elif path.startswith('/search') %}{% set ns.section = 'Search' %}
   {% else %}{% set ns.section = 'DM Screen' %}
   {% endif %}
@@ -90,6 +94,7 @@
     <nav class="sidebar-nav" aria-label="Primary">
       <p class="nav-group-label">Run the Game</p>
       <ul>
+        <li><a class="nav-item {% if ns.section == "DM's Screen" %}active{% endif %}" href="/screen"><svg aria-hidden="true"><use href="#i-screen"/></svg>DM's Screen</a></li>
         <li><a class="nav-item {% if ns.section == 'Dashboard' %}active{% endif %}" href="/"><svg aria-hidden="true"><use href="#i-home"/></svg>Dashboard</a></li>
         <li><a class="nav-item {% if ns.section == 'Campaigns' %}active{% endif %}" href="/campaigns"><svg aria-hidden="true"><use href="#i-book"/></svg>Campaigns</a></li>
         <li><a class="nav-item {% if ns.section == 'NPCs & Characters' %}active{% endif %}" href="/npcs"><svg aria-hidden="true"><use href="#i-users"/></svg>NPCs</a></li>
@@ -186,6 +191,7 @@
 
 <script src="https://unpkg.com/htmx.org@1.9.12" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js" defer></script>
-<script src="/static/app.js?v=6"></script>
+<script src="/static/app.js?v=7"></script>
+<script src="/static/screen.js?v=1"></script>
 </body>
 </html>

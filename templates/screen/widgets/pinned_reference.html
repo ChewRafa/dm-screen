@@ -1,0 +1,30 @@
+{% if not w.data.available %}
+<p class="screen-hint">Reference data is not installed. Run <code>make fetch-data &amp;&amp; make etl</code>.</p>
+{% elif w.data["items"] %}
+<ul class="screen-pin-list">
+  {% for item in w.data["items"] %}
+  <li class="screen-pin">
+    <div class="screen-pin-head">
+      <a href="{{ item.url }}"><strong>{{ item.name }}</strong></a>
+      <span class="ref-badge">{{ item.label }}</span>
+      <button
+        type="button"
+        class="screen-chip screen-chip-danger screen-pin-remove"
+        x-show="$root.editMode"
+        @click="$root.removePin('{{ w.id }}', {{ loop.index0 }})"
+        title="Unpin reference"
+        aria-label="Unpin {{ item.name }}"
+      >&#10005;</button>
+    </div>
+    <div class="screen-pin-meta">
+      {% if item.subtitle %}<span>{{ item.subtitle }}</span>{% endif %}
+      {% if item.source %}<span>{{ item.source }}</span>{% endif %}
+      {% for meta in item.meta %}<span>{{ meta.label }} {{ meta.value }}</span>{% endfor %}
+    </div>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<p class="muted">No references pinned yet.</p>
+<p class="screen-hint">Use <strong>Add widget &rarr; Pinned References</strong> to search and pin rules.</p>
+{% endif %}

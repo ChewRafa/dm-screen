@@ -482,6 +482,17 @@ CREATE TABLE IF NOT EXISTS legendary_group (
     data        TEXT,
     UNIQUE(name, source)
 );
+
+-- DM Screen / quick-reference rule sections
+CREATE TABLE IF NOT EXISTS dm_ref_section (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    source      TEXT NOT NULL DEFAULT 'DM Screen',
+    category    TEXT NOT NULL,
+    name        TEXT NOT NULL,
+    data        TEXT NOT NULL,
+    sort_order  INTEGER DEFAULT 0,
+    UNIQUE(source, category, name)
+);
 """
 
 INDEXES_SQL = """
@@ -497,6 +508,7 @@ CREATE INDEX IF NOT EXISTS idx_item_type       ON item(type_code);
 CREATE INDEX IF NOT EXISTS idx_feat_category   ON feat(category);
 CREATE INDEX IF NOT EXISTS idx_deity_pantheon  ON deity(pantheon);
 CREATE INDEX IF NOT EXISTS idx_race_size       ON race(size);
+CREATE INDEX IF NOT EXISTS idx_dm_ref_section  ON dm_ref_section(source, category, sort_order);
 
 -- Junction table lookups
 CREATE INDEX IF NOT EXISTS idx_spell_class_spell ON spell_class(spell_name, spell_source);
@@ -1257,33 +1269,72 @@ def insert_legendary_groups(conn):
 
 
 def insert_dmscreen_refs(conn):
-    """DM screen quick reference tables from generated/"""
+    """DM screen / quick-reference rule sections from generated/ book refs.
+
+    The generated file has two halves: ``reference`` describes the books and
+    their categories, while ``data`` holds the actual entry blocks. We keep the
+    full section JSON so the screen page can render tables and nested entries.
+    """
     path = DATA_DIR / "generated" / "bookref-dmscreen.json"
     if not path.exists():
         return 0
+
     data = json_load(path)
+    reference = data.get("reference", {})
+    blocks_by_book = data.get("data", {})
+    if not isinstance(reference, dict) or not isinstance(blocks_by_book, dict):
+        return 0
+
     total = 0
-    for section_key in ("reference", "data"):
-        section = data.get(section_key, {})
-        if not isinstance(section, dict):
+    for book_id, blocks in blocks_by_book.items():
+        if not isinstance(blocks, list):
             continue
-        for book_ref in section.values():
-            if not isinstance(book_ref, dict):
+
+        meta = reference.get(book_id, {})
+        contents = meta.get("contents", []) if isinstance(meta, dict) else []
+        if book_id == "bookref-dmscreen":
+            source = "DM Screen"
+        elif book_id == "bookref-quick":
+            source = "Quick Reference"
+        else:
+            source = meta.get("name") or book_id
+
+        category_names = []
+        header_to_category = {}
+        for index, content in enumerate(contents):
+            if not isinstance(content, dict):
                 continue
-            contents = book_ref.get("contents", [])
-            if not isinstance(contents, list):
+            category = content.get("name") or f"Section {index + 1}"
+            category_names.append(category)
+            for header in content.get("headers", []):
+                if isinstance(header, str):
+                    header_to_category[header] = category
+
+        sort_order = 0
+        for block_index, block in enumerate(blocks):
+            if not isinstance(block, dict):
                 continue
-            for entry in contents:
-                if not isinstance(entry, dict):
+            for section in block.get("entries", []):
+                if not isinstance(section, dict):
                     continue
+                name = section.get("name")
+                if not name:
+                    continue
+                category = header_to_category.get(name)
+                if not category:
+                    category = category_names[block_index] if block_index < len(category_names) else "DM Screen"
                 conn.execute(
-                    """INSERT OR IGNORE INTO table_entry(name, source, caption, data)
-                       VALUES (?, ?, ?, ?)""",
-                    (entry.get("name", "DM Screen"), entry.get("source", "DM Screen"),
-                     entry.get("caption"), json.dumps(entry, ensure_ascii=False))
+                    """INSERT INTO dm_ref_section(source, category, name, data, sort_order)
+                       VALUES (?, ?, ?, ?, ?)
+                       ON CONFLICT(source, category, name) DO UPDATE SET
+                           data = excluded.data,
+                           sort_order = excluded.sort_order""",
+                    (source, category, name, json.dumps(section, ensure_ascii=False), sort_order),
                 )
+                sort_order += 1
                 total += 1
-    conn.commit()
+        conn.commit()
+
     return total
 
 
@@ -1393,6 +1444,7 @@ def build_fts_index(conn):
         ("name_table", "Name Table", (), lambda r: "Name Generator"),
         ("table_entry", "Random Table", ("caption",), lambda r: r["caption"] or None),
         ("legendary_group", "Legendary Group", (), lambda r: "Legendary Group"),
+        ("dm_ref_section", "DM Screen Rule", ("category",), lambda r: r["category"]),
         ("source", "Source", ("is_adventure",), lambda r: "Adventure" if r["is_adventure"] else "Book"),
     ]
 

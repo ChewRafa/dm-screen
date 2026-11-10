@@ -1,0 +1,9 @@
+<div class="screen-notes" x-data='{ text: {{ w.settings.text|tojson }} }'>
+  <textarea
+    rows="10"
+    placeholder="Session notes, NPC voices, reminders..."
+    x-model="text"
+    @input="$root.updateWidgetSettings('{{ w.id }}', { text: text })"
+  ></textarea>
+  <p class="screen-hint" x-show="$root.saving">Saving&hellip;</p>
+</div>
