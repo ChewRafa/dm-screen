@@ -255,7 +255,7 @@ document.addEventListener('htmx:responseError', function (e) {
 
 // ==================== INITIATIVE TRACKER (Alpine) ====================
 
-window.initiativeTracker = function () {
+window.initiativeTracker = function (storageKey) {
   return {
     combatants: [],
     currentTurnIndex: 0,
@@ -267,6 +267,32 @@ window.initiativeTracker = function () {
     importing: false,
     availableNpcs: [],
     importStatus: '',
+    storageKey: storageKey || '',
+    init() {
+      if (!this.storageKey) return;
+      try {
+        const raw = localStorage.getItem(this.storageKey);
+        if (!raw) return;
+        const saved = JSON.parse(raw);
+        if (Array.isArray(saved.combatants)) this.combatants = saved.combatants;
+        this.currentTurnIndex = Number(saved.currentTurnIndex) || 0;
+        this.turnCount = Number(saved.turnCount) || 1;
+      } catch (e) {
+        console.warn('Could not restore initiative tracker state:', e);
+      }
+    },
+    persist() {
+      if (!this.storageKey) return;
+      try {
+        localStorage.setItem(this.storageKey, JSON.stringify({
+          combatants: this.combatants,
+          currentTurnIndex: this.currentTurnIndex,
+          turnCount: this.turnCount,
+        }));
+      } catch (e) {
+        console.warn('Could not save initiative tracker state:', e);
+      }
+    },
     add() {
       const name = this.name.trim();
       if (!name) return;
@@ -282,10 +308,12 @@ window.initiativeTracker = function () {
       this.name = '';
       this.initRoll = 10;
       this.hp = 1;
+      this.persist();
     },
     updateHp(i, value) {
       const hp = parseInt(value, 10) || 0;
       this.combatants[i].hp = Math.max(0, hp);
+      this.persist();
     },
     remove(i) {
       this.combatants.splice(i, 1);
@@ -294,16 +322,19 @@ window.initiativeTracker = function () {
       } else if (this.currentTurnIndex >= this.combatants.length && this.combatants.length > 0) {
         this.currentTurnIndex = 0;
       }
+      this.persist();
     },
     nextTurn() {
       if (this.combatants.length === 0) return;
       this.currentTurnIndex = (this.currentTurnIndex + 1) % this.combatants.length;
       this.turnCount++;
+      this.persist();
     },
     reset() {
       this.combatants = [];
       this.currentTurnIndex = 0;
       this.turnCount = 1;
+      this.persist();
     },
     rollAll() {
       if (this.combatants.length === 0) return;
@@ -311,6 +342,7 @@ window.initiativeTracker = function () {
       this.combatants.sort((a, b) => b.init - a.init || 0);
       this.currentTurnIndex = 0;
       this.turnCount = 1;
+      this.persist();
     },
     round() {
       return this.combatants.length ? Math.floor((this.turnCount - 1) / this.combatants.length) + 1 : 1;
@@ -343,6 +375,7 @@ window.initiativeTracker = function () {
       this.currentTurnIndex = 0;
       this.turnCount = 1;
       this.importStatus = 'Imported ' + this.availableNpcs.length + ' NPC' + (this.availableNpcs.length !== 1 ? 's' : '');
+      this.persist();
     },
   };
 };

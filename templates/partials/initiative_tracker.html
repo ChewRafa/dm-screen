@@ -1,0 +1,59 @@
+<div x-data='initiativeTracker({{ (storage_key|default(''))|tojson }})' x-init='selectedCampaign = {{ ((selected_campaign_id|default('')) or '')|tojson }}; if (selectedCampaign) loadNpcs(selectedCampaign)'>
+  <article>
+    <header><h2>Initiative Tracker</h2></header>
+    <fieldset>
+      <legend>Import NPCs from Campaign</legend>
+      <div class="grid">
+        <select x-model="selectedCampaign" @change="loadNpcs(selectedCampaign)">
+          <option value="">Select a campaign...</option>
+          {% for campaign in campaigns %}
+          <option value="{{ campaign.id }}" {% if selected_campaign_id == campaign.id %}selected{% endif %}>{{ campaign.name }}</option>
+          {% endfor %}
+        </select>
+        <button type="button" class="secondary outline" @click="importNpcs()" :disabled="availableNpcs.length === 0 || importing">Import NPCs</button>
+      </div>
+      <small x-text="importStatus"></small>
+    </fieldset>
+    <div class="grid">
+      <label>
+        Creature Name
+        <input type="text" x-model="name" placeholder="Goblin #1" @keydown.enter.prevent="add()">
+      </label>
+      <label>
+        Initiative Roll
+        <input type="number" x-model.number="initRoll" min="1" max="30">
+      </label>
+      <label>
+        HP
+        <input type="number" x-model.number="hp" min="0">
+      </label>
+    </div>
+    <button type="button" @click="add()">Add Combatant</button>
+    <div id="initiative-list" style="margin-top: 1rem;">
+      <template x-if="combatants.length === 0">
+        <p><em>No combatants. Add some to start tracking initiative.</em></p>
+      </template>
+      <template x-for="(c, i) in combatants" :key="i">
+        <div class="combatant-row" :class="{ 'active-turn': i === currentTurnIndex }">
+          <span class="init-order" x-text="i + 1"></span>
+          <span class="name">
+            <strong x-text="c.name"></strong>
+            <template x-if="i === currentTurnIndex"><span> &larr; Current</span></template>
+          </span>
+          <span x-text="c.init"></span>
+          <span class="hp">
+            <input type="number" :value="c.hp" min="0" @change="updateHp(i, $event.target.value)" title="Update HP">
+            <span x-text="` / ${c.maxHp}`"></span>
+          </span>
+          <button type="button" class="secondary outline" @click="remove(i)">&#10005;</button>
+        </div>
+      </template>
+      <p x-show="combatants.length > 0"><small x-text="`Turn ${turnCount} — Round ${round()}`"></small></p>
+    </div>
+    <footer class="grid">
+      <button type="button" class="secondary" @click="nextTurn()">Next Turn</button>
+      <button type="button" class="contrast outline" @click="reset()">Reset</button>
+      <button type="button" class="secondary outline" @click="rollAll()">Roll All d20</button>
+    </footer>
+  </article>
+</div>
